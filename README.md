@@ -39,6 +39,7 @@ drones.
 | Unités citées par secteur | relevé automatique dans le fil OSINT | estimation |
 | Forces en présence par bataille | saisie sourcée `data/battles/forces.yaml` + relevé OSINT (« signalée ») | camp de la source |
 | Relief 3D | AWS Terrain Tiles (Terrarium, données ouvertes, sans clé) | — |
+| Image satellite (scène 3D) | EOX Sentinel-2 cloudless 2024 (CC BY-NC-SA 4.0) ; au zoom fin, Esri World Imagery (prises 2019-2023) ; frontières et noms : OpenFreeMap / OpenStreetMap (ODbL) — pas une vue actuelle | — |
 | Régions visées (alertes en temps réel) | Armée de l'air ukrainienne, @kpszsu ; contours des oblasts : OpenStreetMap (ODbL) | Ukraine |
 | Grandes batailles | zones et localités clés `data/battles/battles.yaml` × carte DeepStateMap | indépendant |
 | Localités changeant de mains | OpenStreetMap (Overpass, cache 90 j `data/geo/settlements.json`) × DeepStateMap | indépendant |
@@ -50,7 +51,7 @@ drones.
 ```
 pipeline/        collecteurs Python (python -m pipeline.run), liste blanche : pipeline/sources.yaml
 data/            JSON produits et commités chaque jour (l'historique = git)
-web/             site Vite + TypeScript + MapLibre + deck.gl + uPlot (src/twin : scène 3D)
+web/             site Vite + TypeScript + MapLibre + uPlot (src/twin : scène 3D)
 .github/workflows/  daily.yml (collecte 05:17 UTC) · deploy.yml (Pages) · ci.yml
 ```
 

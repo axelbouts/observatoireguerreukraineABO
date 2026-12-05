@@ -283,3 +283,22 @@ première image 1,8 s, code de la scène 551 Ko gzip.
 - Forces sourcées uniquement par Telegram (état-major UA, DeepState, ministère russe) : la presse n'était pas
   joignable depuis l'environnement de construction. Les unités russes viennent ici de sources russes ; l'interface
   affiche le décompte réel par déclarant.
+
+## 9. Jalon 1-bis (vue satellite) — livré le 05/12/2026
+
+Conception : `docs/superpowers/specs/2026-12-05-vue-satellite-design.md` ; plan :
+`docs/superpowers/plans/2026-12-05-vue-satellite.md`. deck.gl est retiré : tout est en MapLibre 6.21 natif
+(imagerie Sentinel-2 2024 puis Esri au zoom fin, relief Terrarium, ciel, globe ; ligne de contact, gains et pertes
+calculés par le pipeline ; cartouches de bataille repliables en pastilles, cartouche d'indicateurs, unités en
+symboles, barre haute, frise vitrée, tiroir « Détails », légende compacte, badge d'imagerie). Mesures (données
+réelles, WebGL logiciel) : code de la scène 313 Ko gzip (551 avant), lentille Front 90 Ko, bataille +60 Ko,
+première image 2,2 s.
+
+Écarts assumés :
+- Relief activé juste après le chargement plutôt que dans le style (sinon première image > 20 s en rendu
+  logiciel) ; exagération 2,2 en bataille au lieu de 1,6 (le relief du Donbass restait imperceptible).
+- Badge : le fondu Sentinel-2 → Esri couvre toute l'image, il nomme donc une seule source selon le zoom au centre
+  (pas de « premier plan / horizon »).
+- Ligne de contact : heuristiques pipeline (écart de 0,03° à la frontière, morceaux < 28 km collés à la frontière
+  écartés sauf s'ils s'en éloignent de plus de 0,16°) pour supprimer les artefacts littoraux.
+- Points de localités de la vue d'ensemble vides tant que `localities.json` n'est pas produit par le pipeline.
