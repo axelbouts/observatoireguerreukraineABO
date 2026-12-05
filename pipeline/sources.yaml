@@ -1,0 +1,40 @@
+# Liste blanche des sources. Un collecteur ne peut joindre que les hôtes listés ici.
+# declared_by : UA | RU | independent | other:<ISO2>
+
+deepstate:
+  enabled: true
+  kind: front
+  name: DeepStateMap
+  declared_by: independent
+  urls:
+    site: https://deepstatemap.live
+    history: https://deepstatemap.live/api/history/public
+    snapshot: "https://deepstatemap.live/api/history/{id}/geojson"
+  hosts: [deepstatemap.live]
+  # Classement par le jeton après le dernier "///" de properties.name
+  classify:
+    occupied: [geoJSON.status.occupied, geoJSON.territories.crimea, geoJSON.territories.ordlo, geoJSON.territories.tuzla]
+    contested: [geoJSON.status.unknown]
+    ua_counteroffensive: [geoJSON.status.dismissed]   # préfixe : couvre aussi dismissed_at {{...}}
+
+isw:
+  enabled: true
+  kind: front
+  name: ISW / Critical Threats
+  declared_by: independent
+  urls:
+    site: https://understandingwar.org
+    layers:
+      claimed: https://services5.arcgis.com/SaBe5HMtmnbqSWlu/arcgis/rest/services/ClaimedRussianTerritoryinUkraine_V2_view/FeatureServer/0
+      infiltration: https://services5.arcgis.com/SaBe5HMtmnbqSWlu/arcgis/rest/services/View_Assessed_Russian_Infiltration_Areas_in_Ukraine_V2/FeatureServer/0
+  hosts: [services5.arcgis.com]
+
+airforce_ua:
+  enabled: true
+  kind: strikes
+  name: Повітряні сили ЗСУ (Telegram @kpszsu)
+  declared_by: UA
+  urls:
+    site: https://t.me/kpszsu
+    feed: https://t.me/s/kpszsu
+  hosts: [t.me]

@@ -1,0 +1,11 @@
+.superpowers/
+node_modules/
+dist/
+__pycache__/
+*.egg-info/
+.venv/
+web/public/data/
+.pytest_cache/
+.ruff_cache/
+test-results/
+playwright-report/
