@@ -60,7 +60,7 @@ export async function renderGnss(el: HTMLElement): Promise<void> {
       d'environ 1 800 km² : moyen de ${Math.round(daily.method.medium * 100)} à ${Math.round(daily.method.high * 100)} %, fort au-delà
       (cellules vues par moins de ${daily.method.min_aircraft} avions ignorées). C'est l'effet d'un brouillage, pas son auteur :
       l'émetteur peut être à des centaines de kilomètres, et seules les zones survolées par des avions sont mesurées.
-      Source : ${link(daily.source)} (${declaredByLabel(daily.declared_by)}), à partir des données ${link(daily.upstream)},
+      Source : ${link(daily.source)} (${declaredByLabel(daily.declared_by)} ; réception ADS-B : ${link(daily.upstream)}),
       du ${fmtDate(daily.dates[0])} au ${fmtDate(last)}${daily.backfill_complete ? "" : ` (historique en cours de rattrapage, ${fmt(daily.pending_days)} jours restants)`}.</p>
     <table class="tbl"><thead><tr><th>Zone · ${fmtDate(last)}</th><th class="num">Cellules fortes</th><th class="num">Cellules moyennes</th>
       <th class="num">Part des cellules fortes</th><th class="num">Fortes · moyenne 30 j précédents</th><th class="num">Variation</th></tr></thead>
@@ -69,7 +69,7 @@ export async function renderGnss(el: HTMLElement): Promise<void> {
         <td class="num">${r.prev30 == null ? "—" : fmt(Math.round(r.prev30 * 10) / 10)}</td><td class="num">${fmtChange(r.change)}</td></tr>`).join("")}</tbody></table>
     <div class="two-col eq">
       <div class="charts"><div id="gnss-chart"></div></div>
-      ${latest ? `<div><div id="gnss-map" style="height:320px;border-radius:6px;overflow:hidden"></div>
+      ${latest ? `<div><div id="gnss-map" style="height:400px;border-radius:6px;overflow:hidden"></div>
         <p class="src">Cellules du ${fmtDate(latest.date)} : <span style="color:${C_HIGH}">■</span> fort,
           <span style="color:${C_MEDIUM}">■</span> moyen.</p></div>` : ""}
     </div>`;
