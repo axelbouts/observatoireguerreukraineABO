@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Localités changeant de mains (par semaine)",
+  "type": "object",
+  "required": ["updated", "snapshot", "gazetteer", "current", "weeks"],
+  "properties": {
+    "current": {"type": "object", "required": ["ukrainienne", "contestée", "occupée"]},
+    "weeks": {"type": "array", "items": {
+      "type": "object", "required": ["week", "snapshot", "ru_gained", "ua_regained", "changes"],
+      "properties": {"changes": {"type": "array", "items": {
+        "type": "object", "required": ["id", "name", "lat", "lon", "from", "to", "reverted", "sector"],
+        "properties": {"from": {"enum": ["ukrainienne", "contestée", "occupée"]},
+                       "to": {"enum": ["ukrainienne", "contestée", "occupée"]}}}}}}}
+  }
+}

@@ -13,6 +13,7 @@ from pipeline.collectors.front_deepstate import DeepStateCollector
 from pipeline.collectors.front_isw import IswCollector
 from pipeline.collectors.geopolitics import GeopoliticsCollector
 from pipeline.collectors.hybrid import HybridCollector
+from pipeline.collectors.localities import LocalitiesCollector
 from pipeline.collectors.losses import (
     DronesProductionCollector,
     GeoHighlightsCollector,
@@ -47,8 +48,8 @@ REGISTRY: list[tuple[str, type]] = [
 
 def build_collectors(sources: dict) -> list[Collector]:
     collectors: list[Collector] = [cls() for key, cls in REGISTRY if key in sources]
-    return collectors + [WeeklyFront(), StatementsCollector(), DronesProductionCollector(), OsintCollector(),
-                         GeopoliticsCollector(), GeoHighlightsCollector(), ForcesCollector(),
+    return collectors + [WeeklyFront(), LocalitiesCollector(), StatementsCollector(), DronesProductionCollector(),
+                         OsintCollector(), GeopoliticsCollector(), GeoHighlightsCollector(), ForcesCollector(),
                          BattlesCollector(), HybridCollector()]
 
 

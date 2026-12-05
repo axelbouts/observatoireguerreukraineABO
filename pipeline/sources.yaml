@@ -239,3 +239,12 @@ firms:
     n20_europe: https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-20-viirs-c2/csv/J1_VIIRS_C2_Europe_48h.csv
     n20_russia: https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-20-viirs-c2/csv/J1_VIIRS_C2_Russia_Asia_48h.csv
   hosts: [firms.modaps.eosdis.nasa.gov]
+
+# --- Localités (OpenStreetMap via Overpass) : répertoire mis en cache dans data/geo/settlements.json ---
+overpass:
+  enabled: true
+  kind: gazetteer
+  name: OpenStreetMap (Overpass API)
+  declared_by: independent
+  urls: {site: https://www.openstreetmap.org, api: https://overpass-api.de/api/interpreter}
+  hosts: [overpass-api.de]

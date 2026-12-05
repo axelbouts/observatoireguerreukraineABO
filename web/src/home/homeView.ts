@@ -2,6 +2,7 @@ import { loadJSON } from "../data";
 import { declaredByLabel, escapeHtml, fmt, fmtDate } from "../labels";
 import type { View } from "../router";
 import { tempoLabel, type BattlesFile } from "../battles/battles";
+import { solid, type LocalitiesFile } from "../battles/localities";
 import { sectorTempo, type WeeklyFile } from "../front/tempo";
 import type { HistoryFile } from "../losses/series";
 import { delta } from "../losses/series";
@@ -22,11 +23,12 @@ function spark(values: number[], w = 120, h = 26): string {
 }
 
 export const homeView: View = async (el) => {
-  const [weekly, battles, strikes, alerts, gs, osint, geo, geoNames] = await Promise.all([
+  const [weekly, battles, strikes, alerts, gs, osint, geo, geoNames, locs] = await Promise.all([
     loadJSON<WeeklyFile>("front/weekly.json"), loadJSON<BattlesFile>("battles/battles.json"),
     loadJSON<StrikesFile>("strikes/daily.json"), loadJSON<AlertsFile>("strikes/alerts_by_oblast.json"),
     loadJSON<HistoryFile>("losses/ua_gs.json"), loadJSON<OsintFile>("osint/feed.json"), loadJSON<GeoFile>("geopolitics/feed.json"),
     loadJSON<{ features: { properties: { iso: string; fr: string } }[] }>("geo/oblasts.geojson"),
+    loadJSON<LocalitiesFile>("front/localities.json"),
   ]);
   const blocks: string[] = [];
 
@@ -36,6 +38,12 @@ export const homeView: View = async (el) => {
     blocks.push(`<section class="card"><h3>Front · semaine ${escapeHtml(last.week)}</h3>
       <p>${last.delta_km2 ? `Gains russes <b>${fmt(last.delta_km2.ru_gain)} km²</b> · gains ukrainiens <b>${fmt(last.delta_km2.ua_gain)} km²</b>` : ""}
         <span class="muted">(DeepStateMap, instantané du ${fmtDate(last.snapshot)})</span></p>
+      ${locs?.weeks.length ? (() => {
+        const w = locs.weeks[0];
+        const top = solid(w.changes).filter((c) => c.to !== "contestée").slice(0, 6);
+        return `<p>Localités : <b>${fmt(w.ru_gained)}</b> passées sous contrôle russe, <b>${fmt(w.ua_regained)}</b> reprises par l'Ukraine${top.length ? ` — ${top.map((c) => `${escapeHtml(c.name_en || c.name)} (${c.to === "occupée" ? "RU" : "UA"})`).join(", ")}` : ""}.
+          <a href="#/batailles">Détail →</a></p>`;
+      })() : ""}
       <h4>Axes les plus actifs · moyenne 4 semaines</h4>
       <table class="tbl"><thead><tr><th>Secteur</th><th class="num">Russie</th><th class="num">Ukraine</th><th class="num">Solde</th><th>Tendance</th></tr></thead><tbody>
       ${tempo.map((t) => `<tr><td>${escapeHtml(t.sector)}</td><td class="num">+${fmt(t.ru_4w)}</td><td class="num">+${fmt(t.ua_4w)}</td>
