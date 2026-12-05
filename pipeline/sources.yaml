@@ -155,3 +155,40 @@ osint_rybar:
   declared_by: RU
   urls: {site: https://t.me/rybar, feed: https://t.me/s/rybar}
   hosts: [t.me]
+
+# --- Géopolitique (incrément 5) ---
+# Flux officiels qui répondent aux robots (beaucoup de sites gouvernementaux les bloquent : Kremlin,
+# présidence UA, Département d'État, Élysée… ne sont pas joignables, d'où GDELT et le fil OSINT en complément).
+geo_govuk:
+  enabled: true
+  kind: geopolitics
+  actor: GB
+  name: Gouvernement britannique (GOV.UK, actualités Ukraine)
+  urls: {site: https://www.gov.uk, feed: "https://www.gov.uk/search/news-and-communications.atom?world_locations%5B%5D=ukraine"}
+  hosts: [www.gov.uk]
+
+geo_consilium:
+  enabled: true
+  kind: geopolitics
+  actor: EU
+  name: Conseil de l'UE (communiqués)
+  filter: "ukrain|russia"
+  urls: {site: https://www.consilium.europa.eu, feed: https://www.consilium.europa.eu/en/rss/pressreleases.ashx}
+  hosts: [www.consilium.europa.eu]
+
+geo_midru:
+  enabled: true
+  kind: geopolitics
+  actor: RU
+  name: Ministère russe des Affaires étrangères (MID)
+  filter: "ukrain|kiev|kyiv|zelensk|nato|sanction|militari|nuclear|weapon|europe|peace|settlement"
+  urls: {site: https://mid.ru/en/, feed: https://mid.ru/en/rss.php}
+  hosts: [mid.ru]
+
+gdelt:
+  enabled: true
+  kind: geopolitics
+  name: GDELT (déclarations reprises par la presse)
+  urls: {site: https://www.gdeltproject.org, api: https://api.gdeltproject.org/api/v2/doc/doc}
+  domains: [reuters.com, apnews.com, france24.com, dw.com, aljazeera.com]
+  hosts: [api.gdeltproject.org]

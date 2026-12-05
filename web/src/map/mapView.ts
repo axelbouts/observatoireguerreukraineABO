@@ -7,7 +7,7 @@ import { loadJSON } from "../data";
 import { declaredByLabel, escapeHtml, fmt, fmtDate } from "../labels";
 import type { View } from "../router";
 import { LAYERS, LAYER_STYLE, type Layer } from "./layers";
-import { sectorPanelHtml } from "./sectorPanel";
+import { sectorPanelHtml, type SectorForces } from "./sectorPanel";
 import type { FrontFC, Weekly } from "./types";
 import { weekIndex, weekLabel } from "./weekSlider";
 import { placePoints, type OsintFile } from "../osint/feed";
@@ -29,11 +29,12 @@ function legendHtml(): string {
 }
 
 export const mapView: View = async (el) => {
-  const [weekly, sectors, isw, osint] = await Promise.all([
+  const [weekly, sectors, isw, osint, forces] = await Promise.all([
     loadJSON<Weekly>("front/weekly.json"),
     loadJSON<GeoJSON.FeatureCollection>("forces/sectors.geojson"),
     loadJSON<FrontFC>("front/isw.geojson"),
     loadJSON<OsintFile>("osint/feed.json"),
+    loadJSON<{ sectors: Record<string, SectorForces> }>("forces/by_sector.json"),
   ]);
   const weeks = weekly ? weekIndex(weekly) : [];
   if (!weeks.length) {
@@ -70,7 +71,7 @@ export const mapView: View = async (el) => {
     el.querySelector(".delta")!.innerHTML = w.delta_km2
       ? `<b class="ru">+${fmt(w.delta_km2.ru_gain)} km² Russie</b> / <b class="ua">+${fmt(w.delta_km2.ua_gain)} km² Ukraine</b> cette semaine · ${fmt(w.occupied_km2)} km² sous contrôle russe`
       : `${fmt(w.occupied_km2)} km² sous contrôle russe`;
-    if (openSector) panel.innerHTML = sectorPanelHtml(openSector, weeks, idx);
+    if (openSector) panel.innerHTML = sectorPanelHtml(openSector, weeks, idx, forces?.sectors[openSector]);
   };
 
   let loadToken = 0;

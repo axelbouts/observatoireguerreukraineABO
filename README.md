@@ -3,9 +3,8 @@
 Outil personnel de suivi quotidien de la guerre russo-ukrainienne. Site statique alimenté
 chaque jour par un pipeline de collecte en sources ouvertes.
 
-**Incrément 1 (en ligne)** : carte hebdomadaire du front par secteur · frappes aériennes.
-**À venir** : pertes · drones · fil OSINT · géopolitique · forces par secteur
-(voir `docs/superpowers/specs/2026-12-05-observatoire-ukraine-design.md`).
+Modules : carte hebdomadaire du front (+ panneau « forces et activité » par secteur, couche OSINT) · frappes ·
+fil OSINT · pertes · géopolitique · drones (voir `docs/superpowers/specs/2026-12-05-observatoire-ukraine-design.md`).
 
 ## Principes
 
@@ -13,13 +12,23 @@ chaque jour par un pipeline de collecte en sources ouvertes.
 - Chaque module affiche la date de sa dernière collecte ; au-delà de 48 h il est signalé obsolète.
 - Le navigateur ne charge que les fichiers du site (plus les tuiles du fond de carte) : aucun contenu tiers exécuté.
 
-## Sources (incrément 1)
+## Sources
 
 | Donnée | Source | Déclarant |
 |---|---|---|
 | Territoire occupé, zone grise, reprises | DeepStateMap (API publique d'historique) | indépendant |
 | Revendications russes, zones d'infiltration | ISW / CTP (couches ArcGIS) | indépendant |
 | Missiles et drones lancés / interceptés | Armée de l'air ukrainienne, canal Telegram public @kpszsu | Ukraine |
+| Drones ukrainiens « abattus » au-dessus de la Russie | Ministère russe de la Défense, Telegram @mod_russia | Russie |
+| Pertes russes (personnel, matériel) | État-major ukrainien via russianwarship.rip | Ukraine |
+| Matériel détruit documenté (RU et UA) | Oryx | indépendant |
+| Militaires russes tués identifiés | Mediazona / BBC russe | indépendant |
+| Militaires ukrainiens tués, disparus, prisonniers identifiés | UALosses | indépendant |
+| Victimes civiles, déclarations officielles | saisie manuelle `data/losses/statements.yaml` (HRMMU/ONU…) | selon la source |
+| Production de drones annoncée | saisie manuelle `data/drones/production.yaml` | selon la source |
+| Fil OSINT | RSS Kyiv Independent, Ukrainska Pravda, Meduza, Bellingcat ; Telegram DeepState, Rybar | camp de la source |
+| Déclarations des États | GOV.UK, Conseil de l'UE, MID russe (flux officiels) ; GDELT ; fil OSINT ; frise `data/geopolitics/highlights.yaml` | officiel ou presse |
+| Unités par secteur | relevé automatique dans le fil OSINT + saisie `data/forces/units.yaml` | estimation |
 
 ## Architecture
 

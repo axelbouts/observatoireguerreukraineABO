@@ -81,3 +81,16 @@ def test_lost_ew_decoys_counted_as_neutralised():
     r = parse_report({"id": 1, "datetime": "2025-03-06T07:00:00+00:00", "url": "https://t.me/kpszsu/1", "text": text})
     assert r["destroyed"]["drones"] == 68
     assert r["lost_ew"] == 43
+
+
+def test_crawler_retries_transient_network_errors(monkeypatch):
+    from pipeline import telegram
+    monkeypatch.setattr(telegram.time, "sleep", lambda s: None)
+    calls = []
+
+    def flaky(url):
+        calls.append(url)
+        if len(calls) == 1:
+            raise OSError("Connection reset by peer")
+        return b"ok"
+    assert telegram._fetch_retry(flaky, "https://t.me/s/x") == b"ok" and len(calls) == 2

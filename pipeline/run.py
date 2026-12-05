@@ -6,10 +6,13 @@ import logging
 from datetime import UTC, datetime
 from pathlib import Path
 
+from pipeline.collectors.forces import ForcesCollector
 from pipeline.collectors.front_deepstate import DeepStateCollector
 from pipeline.collectors.front_isw import IswCollector
+from pipeline.collectors.geopolitics import GeopoliticsCollector
 from pipeline.collectors.losses import (
     DronesProductionCollector,
+    GeoHighlightsCollector,
     MediazonaCollector,
     OryxCollector,
     StatementsCollector,
@@ -40,7 +43,8 @@ REGISTRY: list[tuple[str, type]] = [
 
 def build_collectors(sources: dict) -> list[Collector]:
     collectors: list[Collector] = [cls() for key, cls in REGISTRY if key in sources]
-    return collectors + [WeeklyFront(), StatementsCollector(), DronesProductionCollector(), OsintCollector()]
+    return collectors + [WeeklyFront(), StatementsCollector(), DronesProductionCollector(), OsintCollector(),
+                         GeopoliticsCollector(), GeoHighlightsCollector(), ForcesCollector()]
 
 
 def make_context(data_dir: Path, sources: dict) -> Context:

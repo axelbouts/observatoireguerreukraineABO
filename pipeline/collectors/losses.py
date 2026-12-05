@@ -216,3 +216,7 @@ def StatementsCollector() -> ManualYamlCollector:  # noqa: N802 — fabrique au 
 
 def DronesProductionCollector() -> ManualYamlCollector:  # noqa: N802
     return ManualYamlCollector("drones_production", "drones/production.yaml", "drones/production.json")
+
+
+def GeoHighlightsCollector() -> ManualYamlCollector:  # noqa: N802
+    return ManualYamlCollector("geopolitics_highlights", "geopolitics/highlights.yaml", "geopolitics/highlights.json")

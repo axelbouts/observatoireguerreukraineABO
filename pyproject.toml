@@ -35,3 +35,4 @@ select = ["E", "F", "W", "I", "UP", "B"]
 
 [tool.ruff.lint.per-file-ignores]
 "pipeline/tests/*" = ["E501"]
+"pipeline/collectors/{geopolitics,forces}.py" = ["E501"]  # tables de mots-clés et motifs

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Frise des annonces majeures (saisie manuelle)",
+  "type": "object",
+  "required": ["items"],
+  "properties": {"items": {"type": "array", "items": {
+    "type": "object", "additionalProperties": false, "required": ["date", "actor", "title", "source"],
+    "properties": {
+      "date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+      "actor": {"enum": ["UA", "RU", "US", "FR", "DE", "GB", "EU", "CN", "NATO", "multi"]},
+      "title": {"type": "string", "maxLength": 200},
+      "note": {"type": "string", "maxLength": 400},
+      "source": {"type": "object", "required": ["name", "url"], "additionalProperties": false,
+                 "properties": {"name": {"type": "string", "maxLength": 200}, "url": {"type": "string", "pattern": "^https://"}}}}}}}
+}

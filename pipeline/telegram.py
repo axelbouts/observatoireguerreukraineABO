@@ -42,6 +42,21 @@ def parse_channel_page(page: str, channel: str) -> list[dict[str, Any]]:
     return posts
 
 
+def _fetch_retry(fetch: Callable[[str], bytes], url: str, retries: int = 2, pause: float = 5.0) -> bytes:
+    """Une coupure réseau ponctuelle (reset, timeout) ne doit pas interrompre un long parcours."""
+    for attempt in range(retries + 1):
+        try:
+            return fetch(url)
+        except ValueError:
+            raise
+        except Exception as exc:
+            if attempt == retries:
+                raise
+            log.warning("échec réseau sur %s (%s), nouvel essai", url, exc)
+            time.sleep(pause * (attempt + 1))
+    raise AssertionError("inatteignable")
+
+
 def empty_state() -> dict[str, Any]:
     return {"newest": 0, "oldest": None, "done": False, "gaps": []}
 
@@ -67,7 +82,7 @@ def crawl_channel(fetch: Callable[[str], bytes], feed: str, state: dict[str, Any
             budget[0] -= 1
             url = feed if before is None else f"{feed}?before={before}"
             try:
-                posts = parse_channel_page(fetch(url).decode("utf-8"), channel)
+                posts = parse_channel_page(_fetch_retry(fetch, url).decode("utf-8"), channel)
             except ValueError:
                 if before is None:
                     raise  # la page d'accueil du canal doit toujours contenir des messages

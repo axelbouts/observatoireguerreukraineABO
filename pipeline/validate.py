@@ -21,6 +21,9 @@ RULES = [
     ("losses/statements.json", "losses_statements.schema.json"),
     ("drones/production.json", "drones_production.schema.json"),
     ("osint/feed.json", "osint.schema.json"),
+    ("geopolitics/feed.json", "geopolitics.schema.json"),
+    ("forces/by_sector.json", "forces.schema.json"),
+    ("geopolitics/highlights.json", "geopolitics_highlights.schema.json"),
 ]
 
 

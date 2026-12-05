@@ -101,3 +101,18 @@ code { background: #222832; padding: 0 .3rem; border-radius: 4px; }
 .warn { color: var(--warn); }
 .maplibregl-popup-content { background: var(--panel); color: var(--text); font-size: .82rem; }
 .maplibregl-popup-content a { color: var(--accent); }
+
+/* Géopolitique */
+.frise { list-style: none; padding: 0; margin: 0; border-left: 2px solid var(--line); }
+.frise li { padding: .3rem 0 .3rem 1rem; font-size: .88rem; position: relative; }
+.frise li::before { content: ""; position: absolute; left: -6px; top: .7rem; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.frise time { color: var(--muted); margin-right: .5rem; } .frise a { color: var(--text); }
+button.link { background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit; padding: 0; }
+.matrix td.num button.cell { width: 100%; text-align: right; padding: .1rem .3rem; border-radius: 3px; color: var(--text); background: rgba(90, 169, 230, calc(var(--w) * .55)); }
+.filters button#geo-reset { background: var(--panel); color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: .2rem .6rem; cursor: pointer; }
+
+.sector-panel { max-height: calc(100vh - 140px); overflow-y: auto; }
+.sector-panel h4 { font-size: .85rem; margin: .9rem 0 .3rem; }
+.sector-panel .badge { font-size: .65rem; color: var(--warn); border-color: #6b5420; font-weight: 400; }
+ul.units { list-style: none; padding: 0; margin: .2rem 0 .5rem; font-size: .78rem; }
+ul.units li { padding: .15rem 0; } ul.units a { color: var(--accent); }
