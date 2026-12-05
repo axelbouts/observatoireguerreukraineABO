@@ -5,6 +5,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { loadJSON } from "../data";
 import { declaredByLabel, escapeHtml, fmt, fmtDate } from "../labels";
 import type { View } from "../router";
+import { renderGnss } from "./gnssSection";
 import { countryPoints, filterItems, matrix, type HybridFile, type HybridFilters } from "./hybrid";
 
 maplibregl.setWorkerUrl(workerUrl);
@@ -27,6 +28,7 @@ export const hybridView: View = async (el) => {
           « Russie évoquée » signifie que l'article cite la Russie : ce n'est pas une attribution établie.
           ${Object.keys(data.source_errors).length ? `<br><span class="warn">Sources indisponibles à la dernière collecte : ${Object.keys(data.source_errors).map(escapeHtml).join(", ")}.</span>` : ""}</p>
       </div>
+      <section id="gnss"></section>
       <div class="filters" role="group" aria-label="Période">${PERIODS.map((d) => `<button data-d="${d}">${d} j</button>`).join("")}</div>
       <div class="filters" role="group" aria-label="Catégorie">${[null, ...data.categories].map((c) => `<button data-c="${escapeHtml(c ?? "")}">${escapeHtml(c ?? "toutes catégories")}</button>`).join("")}</div>
       <div class="two-col">
@@ -81,4 +83,5 @@ export const hybridView: View = async (el) => {
   el.querySelectorAll<HTMLButtonElement>("button[data-d]").forEach((b) => b.addEventListener("click", () => { flt.days = Number(b.dataset.d); render(); }));
   el.querySelectorAll<HTMLButtonElement>("button[data-c]").forEach((b) => b.addEventListener("click", () => { flt.category = b.dataset.c || null; render(); }));
   render();
+  void renderGnss(el.querySelector<HTMLElement>("#gnss")!);
 };
