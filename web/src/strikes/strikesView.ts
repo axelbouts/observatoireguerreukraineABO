@@ -1,2 +1,105 @@
+import uPlot from "uplot";
+import "uplot/dist/uPlot.min.css";
+import { loadJSON } from "../data";
+import { declaredByLabel, escapeHtml, fmt, fmtDate } from "../labels";
 import type { View } from "../router";
-export const strikesView: View = (el) => { el.textContent = "Frappes"; };
+import { aggregate, topModels, type Bucket, type Period, type StrikesFile } from "./aggregate";
+
+const C_LAUNCHED = "#e5604f";
+const C_DESTROYED = "#3d8fd6";
+const PERIOD_LABEL: Record<Period, string> = { day: "Jour", week: "Semaine", month: "Mois" };
+const pct = (x: number | null) => (x == null ? "—" : `${Math.round(x * 100)} %`);
+
+function periodToTs(p: string): number {
+  if (/^\d{4}-W\d{2}$/.test(p)) {
+    const [y, w] = p.split("-W").map(Number);
+    const jan4 = new Date(Date.UTC(y, 0, 4));
+    const monday = jan4.getTime() - ((jan4.getUTCDay() + 6) % 7) * 86_400_000;
+    return (monday + (w - 1) * 7 * 86_400_000) / 1000;
+  }
+  return Date.parse(p.length === 7 ? `${p}-01T00:00:00Z` : `${p}T00:00:00Z`) / 1000;
+}
+
+function chart(el: HTMLElement, title: string, buckets: Bucket[], kind: "drones" | "missiles"): uPlot {
+  const xs = buckets.map((b) => periodToTs(b.period));
+  const launched = buckets.map((b) => (kind === "drones" ? b.launched_drones : b.launched_missiles));
+  const destroyed = buckets.map((b) => (kind === "drones" ? b.destroyed_drones : b.destroyed_missiles));
+  const axis = { stroke: "#9aa3ad", grid: { stroke: "#2a3039", width: 1 }, ticks: { stroke: "#2a3039" } };
+  return new uPlot({
+    title,
+    width: Math.max(320, el.clientWidth),
+    height: 260,
+    cursor: { points: { size: 8 } },
+    scales: { x: { time: true } },
+    axes: [axis, { ...axis, size: 56 }],
+    series: [
+      { label: "Période" },
+      { label: "Lancés", stroke: C_LAUNCHED, width: 2, points: { show: buckets.length < 60, size: 6 } },
+      { label: "Interceptés", stroke: C_DESTROYED, width: 2, points: { show: buckets.length < 60, size: 6 } },
+    ],
+  }, [xs, launched, destroyed], el);
+}
+
+export const strikesView: View = async (el) => {
+  const data = await loadJSON<StrikesFile>("strikes/daily.json");
+  if (!data || !data.days.length) {
+    el.innerHTML = `<p class="empty">Aucun bilan de frappes collecté pour l'instant.</p>`;
+    return;
+  }
+  const days = data.days;
+  const lastDate = days[days.length - 1].date;
+  const since = new Date(Date.parse(`${lastDate}T00:00:00Z`) - 6 * 86_400_000).toISOString().slice(0, 10);
+  // 7 derniers jours ramenés à une seule période pour un total et un taux uniques
+  const w7 = aggregate(days.filter((d) => d.date >= since).map((d) => ({ ...d, date: lastDate })), "day")[0];
+  const top = topModels(days, 8);
+
+  el.innerHTML = `
+    <div class="page">
+      <header class="page-head">
+        <h2>Frappes aériennes russes sur l'Ukraine</h2>
+        <p class="src">Chiffres <b>${declaredByLabel(data.declared_by)}</b> — bilans de
+          <a href="${escapeHtml(data.source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(data.source.name)}</a>.
+          Couverture : du ${fmtDate(days[0].date)} au ${fmtDate(lastDate)}${data.backfill_complete ? "" : " (historique en cours de rattrapage)"}.</p>
+      </header>
+      <section class="tiles">
+        <div class="tile"><span class="v">${fmt(w7.launched_drones)}</span><span class="l">drones lancés · 7 derniers jours</span></div>
+        <div class="tile"><span class="v">${fmt(w7.launched_missiles)}</span><span class="l">missiles lancés · 7 derniers jours</span></div>
+        <div class="tile"><span class="v">${pct(w7.intercept_rate_drones)}</span><span class="l">drones interceptés ou neutralisés · 7 j</span></div>
+        <div class="tile"><span class="v">${pct(w7.intercept_rate_missiles)}</span><span class="l">missiles interceptés · 7 j</span></div>
+      </section>
+      <div class="filters" role="group" aria-label="Agrégation">
+        ${(Object.keys(PERIOD_LABEL) as Period[]).map((p) => `<button data-p="${p}">${PERIOD_LABEL[p]}</button>`).join("")}
+      </div>
+      <section class="charts"><div id="c-drones"></div><div id="c-missiles"></div></section>
+      <p class="src">Le taux d'interception ne compte que les bilans qui publient les interceptions (les bilans de journée ne les donnent souvent pas).
+        Les drones « neutralisés » incluent le brouillage électronique. « Lancés » inclut les leurres (Gerbera, « Parodiya »).</p>
+      <section class="two-col">
+        <div><h3>Missiles par type (cumul, quand le nombre est publié)</h3>
+          <table class="tbl"><tbody>${top.map((t) => `<tr><td>${escapeHtml(t.model)}</td><td class="num">${fmt(t.launched)}</td></tr>`).join("") || `<tr><td>—</td></tr>`}</tbody></table></div>
+        <div><h3>Derniers bilans</h3>
+          <table class="tbl"><thead><tr><th>Date</th><th class="num">Drones</th><th class="num">Missiles</th><th class="num">Impacts</th><th></th></tr></thead><tbody>
+          ${[...days].reverse().slice(0, 12).map((d) => `<tr>
+            <td>${fmtDate(d.date)} · ${d.period === "day" ? "jour" : "nuit"}</td>
+            <td class="num">${fmt(d.launched.drones)} <span class="muted">/ ${fmt(d.destroyed.drones)}</span></td>
+            <td class="num">${fmt(d.launched.missiles)}${d.partial ? "*" : ""} <span class="muted">/ ${fmt(d.destroyed.missiles)}</span></td>
+            <td class="num">${fmt(d.hits_locations)}</td>
+            <td><a href="${escapeHtml(d.post_url)}" target="_blank" rel="noopener noreferrer">source</a></td></tr>`).join("")}
+          </tbody></table>
+          <p class="src">lancés <span class="muted">/ interceptés</span> · * missiles cités sans nombre (souvent balistiques) : total sous-estimé · impacts = localités touchées.</p></div>
+      </section>
+    </div>`;
+
+  let plots: uPlot[] = [];
+  const render = (p: Period) => {
+    plots.forEach((u) => u.destroy());
+    const b = aggregate(days, p);
+    plots = [
+      chart(el.querySelector("#c-drones")!, `Drones d'attaque et leurres — par ${PERIOD_LABEL[p].toLowerCase()}`, b, "drones"),
+      chart(el.querySelector("#c-missiles")!, `Missiles — par ${PERIOD_LABEL[p].toLowerCase()}`, b, "missiles"),
+    ];
+    el.querySelectorAll<HTMLButtonElement>(".filters button").forEach((btn) => btn.classList.toggle("active", btn.dataset.p === p));
+  };
+  el.querySelectorAll<HTMLButtonElement>(".filters button").forEach((btn) =>
+    btn.addEventListener("click", () => render(btn.dataset.p as Period)));
+  render(days.length > 120 ? "week" : "day");
+};
