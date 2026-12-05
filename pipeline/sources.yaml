@@ -226,6 +226,25 @@ hybrid_err:
   urls: {site: https://news.err.ee, feed: https://news.err.ee/rss}
   hosts: [news.err.ee]
 
+hybrid_lrt:
+  enabled: true
+  kind: hybrid
+  name: LRT English (Lituanie, audiovisuel public)
+  declared_by: independent
+  urls: {site: https://www.lrt.lt/en/news-in-english, feed: "https://www.lrt.lt/en/news-in-english?rss"}
+  hosts: [www.lrt.lt]
+
+hybrid_yle:
+  enabled: true
+  kind: hybrid
+  name: Yle News (Finlande, audiovisuel public)
+  declared_by: independent
+  urls: {site: https://yle.fi/news, feed: https://yle.fi/rss/news}
+  hosts: [yle.fi]
+# Non retenus (5 décembre 2026) : DR n'a pas de flux en anglais ; le flux anglais de PAP (agence d'État polonaise,
+# pap.pl/en/rss.xml) ne contient que deux communiqués de 2023-2025 et le site anglais est derrière un anti-robot ;
+# The Local Denmark redirige son flux vers feeds.thelocal.com.
+
 # --- Brouillage GNSS (GPS) mesuré : GPSJam.org, fichiers quotidiens par cellule H3 (servis en gzip) ---
 gpsjam:
   enabled: true

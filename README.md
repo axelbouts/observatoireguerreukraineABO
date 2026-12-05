@@ -44,7 +44,7 @@ drones.
 | Grandes batailles | zones et localités clés `data/battles/battles.yaml` × carte DeepStateMap | indépendant |
 | Localités changeant de mains | OpenStreetMap (Overpass, cache 90 j `data/geo/settlements.json`) × DeepStateMap | indépendant |
 | Feux détectés par satellite | NASA FIRMS, VIIRS 48 h (fichiers publics sans clé) | indépendant |
-| Guerre hybride en Europe | The Record, EUvsDisinfo, Notes from Poland, ERR ; fils OSINT et géopolitique ; saisie `data/hybrid/incidents.yaml` | camp de la source |
+| Guerre hybride en Europe | The Record, EUvsDisinfo, Notes from Poland, ERR, LRT English, Yle News ; fils OSINT et géopolitique ; saisie `data/hybrid/incidents.yaml` | camp de la source |
 | Brouillage GNSS (GPS) mesuré en Europe | [GPSJam.org](https://gpsjam.org) (John Wiseman), à partir des données [ADS-B Exchange](https://www.adsbexchange.com) | indépendant |
 
 ## Architecture
@@ -98,9 +98,11 @@ L'unité de compte est l'**incident**, pas l'article : un sabotage rapporté par
 « 5 sources » dépliables (nom, lien, date, déclarant de chaque source). Les totaux par pays et par catégorie
 comptent des incidents. Règles complètes et tables de motifs : docstring de `pipeline/collectors/hybrid.py`.
 
-**Sélection d'un article** (flux spécialisés The Record, EUvsDisinfo, Notes from Poland, ERR ; fils OSINT et
-géopolitique déjà collectés) : il faut à la fois une catégorie (sabotage, drones, GNSS, câbles, cyber, désinformation,
-espionnage, flotte fantôme, frontière), un pays européen ciblé (hors Ukraine et Russie), un **signal d'événement**
+**Sélection d'un article** (flux spécialisés The Record, EUvsDisinfo, Notes from Poland ; flux anglais des
+audiovisuels publics estonien ERR, lituanien LRT et finlandais Yle ; fils OSINT et géopolitique déjà collectés) : il
+faut à la fois une catégorie (sabotage, drones, GNSS, câbles, cyber, désinformation, espionnage, flotte fantôme,
+frontière), un pays européen ciblé (hors Ukraine et Russie ; si la catégorie n'est que dans le résumé, le pays nommé
+près d'elle : la réaction lituanienne à un sabotage en Estonie n'est pas un incident en Lituanie), un **signal d'événement**
 (arrêté, inculpé, détecté, abattu, endommagé, coupé, suspendu, explosion, piraté, brouillé… en anglais, français,
 ukrainien et russe) et **aucun marqueur de commentaire** dans le titre (opinion, analyse, podcast, interview, débat,
 « appelle à », « exige », conditionnel, « pourquoi », « comment », tribune signée…). Un débat parlementaire sur la
@@ -129,7 +131,12 @@ est écarté même s'il décrit un fait. Les articles en langues différentes ne
 simple peut, rarement, enchaîner deux faits voisins. Le 5 décembre 2026, sur 186 articles (4 flux spécialisés + fils
 OSINT et géopolitique), deux incidents ont été retenus, tous deux jugés corrects : un incident informatique à
 l'Institut national de santé publique polonais (The Record) et le faux verbatim Macron–Burnham diffusé par les médias
-pro-Kremlin (2 articles de Meduza, attribué officiellement par Paris et Londres).
+pro-Kremlin (2 articles de Meduza, attribué officiellement par Paris et Londres). Avec LRT et Yle (306 articles), neuf
+incidents, dont sept nouveaux venus de LRT : condamnation d'un officier du FSB et inculpation d'un espion en Lituanie,
+cinq personnes arrêtées pour collaboration avec les médias d'État russes, incendies visant Starlink, fermeture de la
+frontière estonienne après un projet de sabotage, drone entré dans l'espace aérien letton, démenti lituanien d'une
+fausse attaque contre Kaliningrad. Yle (20 articles sur deux jours) n'a rien apporté ce jour-là. DR n'a pas de flux en
+anglais, celui de PAP ne publie que des communiqués anciens et celui de The Local Denmark est servi par un autre hôte.
 
 ## Brouillage GPS mesuré (`data/hybrid/gnss_*.json`)
 

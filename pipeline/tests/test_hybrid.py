@@ -76,6 +76,47 @@ def test_debates_and_analysis_are_rejected(title, text):
     assert classify(title, text) is None  # …mais ce n'est pas un incident
 
 
+# --- régressions issues des flux nationaux (LRT, Yle ; 5 décembre 2026) ---
+
+def test_airspace_entered_is_a_drone_incident():  # LRT, 27 novembre : manqué faute de « violated »
+    c = classify("Latvia, Estonia issue drone warnings overnight amid reported attacks near St Petersburg",
+                 "Latvia scrambled NATO fighter jets and deployed an interceptor drone after an unidentified unmanned "
+                 "aircraft briefly entered its airspace near the eastern border with Russia overnight.")
+    assert c is not None and c["categories"] == ["drones / espace aérien"] and "LV" in c["countries"]
+    assert categories_in("A Russian drone breached Polish airspace") == ["drones / espace aérien"]
+
+
+def test_working_for_russian_services_is_espionage():  # LRT, 25 novembre : ni « spy » ni « espionage »
+    c = classify("Five detained in Lithuania over suspected cooperation with Russian state media",
+                 "Five people have been detained on suspicion of working against Lithuania in exchange for payment "
+                 "and cooperating with Russian state media, the Prosecutor General's Office said Wednesday.")
+    assert c is not None and c["categories"] == ["espionnage"] and c["countries"] == ["LT"]
+    assert categories_in("Man held in Germany on suspicion of working for Russian intelligence") == ["espionnage"]
+    assert categories_in("Russian state media claims Lithuania plans blockade") == []  # citer les médias ne suffit pas
+
+
+def test_category_only_in_summary_is_located_where_it_is_mentioned():
+    # LRT, 26 novembre : réaction lituanienne au sabotage déjoué en Estonie, pas un incident en Lituanie
+    assert classify("Lithuania sees no need to close Russian border, new border guard chief says",
+                    "Lithuania currently sees no reason to close its border crossing points with Russia, the country's "
+                    "newly appointed border guard chief Donatas Škarnulis said Wednesday, following Estonia's decision "
+                    "to shut its crossings with Russia from December over a suspected sabotage plot linked to Russian "
+                    "military intelligence.") is None
+    # LRT, 4 décembre : le faux verbatim vise Paris et Londres ; doublon mal localisé de l'incident FR/GB
+    assert classify("Lithuania calms fears as Russia accuses Europe of plotting Kaliningrad ‘blockade’",
+                    "A disinformation campaign is gaining momentum in Russia, centred on a fabricated transcript of a "
+                    "conversation between French President Emmanuel Macron and UK Prime Minister Andy Burnham.") is None
+    # LRT, 1er décembre : le titre nomme les deux pays, le sabotage est situé en Estonie
+    c = classify("Lithuania unlikely to become main transit route after Estonia closes Russian border",
+                 "Estonia closed its border with Russia for six months on Monday evening following an alleged "
+                 "Russian-organised attempt to sabotage a drone factory. The move may redirect travel flows across the "
+                 "region, although Lithuania's foreign minister does not believe his country to become a major route.")
+    assert c is not None and c["countries"] == ["EE"]
+    # la Biélorussie citée comme origine ne déplace pas l'incident
+    c = classify("Lithuania closes border crossings", "Smuggling balloons from Belarus entered the airspace overnight.")
+    assert c is not None and c["countries"] == ["LT"]
+
+
 def test_topic_without_event_is_rejected():
     assert not is_event("Shadow fleet tankers in the Baltic Sea", "Tankers sail under flags of convenience.")
     assert is_event("Shadow fleet tanker", "Finnish police boarded the vessel on Thursday.")  # 1re phrase du résumé
@@ -164,7 +205,11 @@ def test_manual_entry_keeps_its_attribution_and_title():
 
 # --- flux réels (échantillons du 5 décembre 2026) ---
 
-@pytest.mark.parametrize("key,n", [("therecord", 5), ("euvsdisinfo", 10), ("notesfrompoland", 12), ("err", 50)])
+FEEDS = ("therecord", "euvsdisinfo", "notesfrompoland", "err", "lrt", "yle")
+
+
+@pytest.mark.parametrize("key,n", [("therecord", 5), ("euvsdisinfo", 10), ("notesfrompoland", 12), ("err", 50),
+                                   ("lrt", 25), ("yle", 9)])
 def test_real_feed_fixtures_parse(key, n):
     src = SOURCES[f"hybrid_{key}"]
     items = parse_feed((FIX / f"hybrid_{key}.xml").read_bytes(), src["hosts"])
@@ -173,7 +218,7 @@ def test_real_feed_fixtures_parse(key, n):
 
 
 def _fetch_fixtures(url):
-    for key in ("therecord", "euvsdisinfo", "notesfrompoland", "err"):
+    for key in FEEDS:
         if url == SOURCES[f"hybrid_{key}"]["urls"]["feed"]:
             return (FIX / f"hybrid_{key}.xml").read_bytes()
     raise RuntimeError("hors ligne")
@@ -184,11 +229,31 @@ def _run(tmp_path, fetch=_fetch_fixtures, today=date(2026, 12, 5)):
     return json.loads(paths[0].read_text(encoding="utf-8"))
 
 
-def test_real_feeds_yield_only_the_polish_cyber_incident(tmp_path):
+def test_national_feed_fixtures_are_english_and_link_to_their_site():
+    lrt = parse_feed((FIX / "hybrid_lrt.xml").read_bytes(), SOURCES["hybrid_lrt"]["hosts"])
+    assert all(i["url"].startswith("https://www.lrt.lt/en/news-in-english/") for i in lrt)
+    assert lrt[0]["title"] == "Why are press freedom advocates raising the alarm In Ukraine?"  # espaces du flux ôtés
+    assert lrt[0]["summary"].startswith("Unmarked cars")  # image HTML du résumé retirée
+    yle = parse_feed((FIX / "hybrid_yle.xml").read_bytes(), SOURCES["hybrid_yle"]["hosts"])
+    assert all(i["url"].startswith("https://yle.fi/a/") for i in yle)
+    assert yle[0]["title"] == "This Week in Finland, 4 December 2026" and yle[0]["summary"]
+    assert SOURCES["hybrid_lrt"]["declared_by"] == SOURCES["hybrid_yle"]["declared_by"] == "independent"
+
+
+def test_real_feeds_yield_expected_incidents(tmp_path):
     out = _run(tmp_path)
     assert out["version"] == 2 and out["source_errors"] == {}
-    assert [i["title"] for i in out["incidents"]] == [
-        "Polish public health institute restricts IT access after cyber incident"]
+    assert [(i["countries"], i["title"]) for i in out["incidents"]] == [
+        (["PL"], "Polish public health institute restricts IT access after cyber incident"),
+        (["LT"], "Russian FSB officer sentenced in absentia to seven years in Lithuania for espionage"),
+        (["EE"], "Lithuania unlikely to become main transit route after Estonia closes Russian border"),
+        (["LV", "EE"], "Latvia, Estonia issue drone warnings overnight amid reported attacks near St Petersburg"),
+        (["LT"], "Five detained in Lithuania over suspected cooperation with Russian state media"),
+        (["LT"], "Lithuanian accused of spying for Russia, gathering intelligence on Ukraine aid"),
+        (["LT"], "Lithuania plans joint investigation with three EU countries into Starlink arson attacks"),
+        (["LT"], "Lithuanian officials deny country’s involvement in alleged Kaliningrad attacks"),
+    ]
+    assert all(s["name"].startswith("LRT English") for i in out["incidents"][1:] for s in i["sources"])
     inc = out["incidents"][0]
     assert inc["countries"] == ["PL"] and inc["categories"] == ["cyber"] and inc["attribution"] == NONE
     assert inc["sources"][0]["name"].startswith("The Record") and inc["sources"][0]["declared_by"] == "independent"
@@ -205,11 +270,11 @@ def test_collector_idempotent_and_reclusters_previous_incidents(tmp_path):
         "source": {"name": "Canal", "url": "https://t.me/x"},
         "title": "Polish public health institute IT systems hit by cyber incident", "text": ""}]}))
     second = _run(tmp_path, fetch=lambda url: (_ for _ in ()).throw(RuntimeError("hors ligne")), today=date(2026, 12, 6))
-    assert len(second["incidents"]) == 1
+    assert len(second["incidents"]) == len(first["incidents"])  # rien de perdu quand les flux sont hors ligne
     inc = second["incidents"][0]
     assert inc["id"] == first["incidents"][0]["id"] and inc["n_sources"] == 2
     assert inc["title"] == first["incidents"][0]["title"]  # la source spécialisée garde la main
-    assert set(second["source_errors"]) == {"hybrid_therecord", "hybrid_euvsdisinfo", "hybrid_notesfrompoland", "hybrid_err"}
+    assert set(second["source_errors"]) == {f"hybrid_{k}" for k in FEEDS}
     assert _run(tmp_path, today=date(2026, 12, 6)) == {**second, "source_errors": {}}  # flux revenus : rien de neuf
 
 

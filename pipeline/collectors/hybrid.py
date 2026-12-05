@@ -12,7 +12,9 @@ Origines des articles, par ordre de priorité (le titre d'un incident vient du m
 Règles de sélection d'un article automatique (tables de regex ci-dessous, transparentes et testées) :
 1. au moins une CATÉGORIE (CATEGORIES) dans titre + résumé ;
 2. au moins un PAYS européen ciblé (COUNTRIES, hors Ukraine/Russie) dans le titre, sinon dans le résumé
-   (plus de 4 pays dans le résumé = liste de participants, rejeté) ;
+   (plus de 4 pays dans le résumé = liste de participants, rejeté) ; si la catégorie n'apparaît que dans le résumé,
+   seuls restent les pays nommés près d'elle (même phrase, NEAR caractères ; la Biélorussie, acteur, ne compte pas) :
+   aucun = réaction d'un pays à un fait survenu ailleurs, rejeté ;
 3. un SIGNAL D'ÉVÉNEMENT (EVENT : arrêté, détecté, abattu, endommagé, coupé, suspendu, explosion, piraté, brouillé…,
    en EN/FR/UA/RU) dans le titre ou la première phrase du résumé : il faut que quelque chose se soit produit ;
 4. aucun MARQUEUR DE COMMENTAIRE dans le titre (NOT_EVENT : opinion, analyse, podcast, interview, explainer, débat,
@@ -58,6 +60,7 @@ RETENTION_DAYS = 365
 VERSION = 2
 CLUSTER_DAYS = 3
 JACCARD_MIN = 0.25
+NEAR = 150  # rayon (caractères) autour d'une catégorie citée dans le résumé pour en trouver le pays
 
 CATEGORIES: dict[str, str] = {
     "sabotage": r"sabota|arson|incendiar|rail(?:way)? (?:line )?(?:explosion|blast|damage)|explosive device|parcel bomb|"
@@ -65,7 +68,8 @@ CATEGORIES: dict[str, str] = {
     "drones / espace aérien": r"drone (?:sighting|incursion|overflight)s?|drones? (?:\w+ ){0,2}(?:over|near|above) (?:the |an? )?"
                               r"(?:\w+ ){0,2}(?:airport|air ?base|base|military|power plant|port|naval|nuclear)|"
                               r"airport (?:closed|shut|suspend)|airspace (?:violation|violated|incursion)|"
-                              r"violated .{0,20}airspace|shot down .{0,30}drone over|scrambled jets|balloons? from Belarus|"
+                              r"(?:violated|entered|breached) .{0,20}airspace|shot down .{0,30}drone over|scrambled jets|"
+                              r"balloons? from Belarus|"
                               r"порушенн\w+ повітрян|нарушени\w+ воздушн",
     "brouillage GNSS": r"GPS (?:jamming|interference|spoofing)|GNSS|jamming of (?:GPS|navigation)|spoofing",
     "câbles / infrastructures": r"undersea cable|subsea cable|data cable|power cable|Balticconnector|Estlink|pipeline damage|"
@@ -77,7 +81,9 @@ CATEGORIES: dict[str, str] = {
                       r"fake (?:transcript|video|recording|call|conversation|letter|document|website|account)s?|"
                       r"дезінформ|дезинформ|фейков",
     "espionnage": r"\bspy\b|spies|espionage|spying|charged with (?:spying|treason)|GRU (?:agent|officer|unit)|"
-                  r"FSB (?:agent|officer)|intelligence (?:officer|agent)s? (?:expelled|arrested)|шпигун|шпион",
+                  r"FSB (?:agent|officer)|intelligence (?:officer|agent)s? (?:expelled|arrested)|"
+                  r"(?:work|cooperat|collaborat)\w* (?:with|for) (?:the )?Russian (?:state media|intelligence|"
+                  r"special services|secret services|security services)|шпигун|шпион",
     "flotte fantôme": r"shadow fleet|dark fleet|sanctioned tanker|Eagle S|тіньов\w+ флот|теневого флота",
     "frontière / migrants": r"instrumentali[sz]|weaponi[sz](?:ed|ing) migra|migrants? (?:pushed|crossing) .{0,30}Belarus|"
                             r"border (?:provocation|incident) .{0,30}(?:Belarus|Russia)",
@@ -202,8 +208,18 @@ def countries_in(text: str) -> list[str]:
     return [k for k, rx in _COUNTRY_RE.items() if rx.search(text)]
 
 
+def _sentences(text: str) -> list[str]:
+    return re.split(r"(?<=[.!?])\s", text.strip())
+
+
+def _near_categories(text: str) -> list[str]:
+    """Contexte de chaque mention de catégorie : même phrase, à NEAR caractères au plus."""
+    return [sent[max(0, m.start() - NEAR):m.end() + NEAR]
+            for sent in _sentences(text) for rx in _CAT_RE.values() for m in rx.finditer(sent)]
+
+
 def _first_sentence(text: str) -> str:
-    return re.split(r"(?<=[.!?])\s", text.strip(), maxsplit=1)[0][:300]
+    return _sentences(text)[0][:300]
 
 
 def is_event(title: str, text: str) -> bool:
@@ -232,6 +248,10 @@ def classify(title: str, text: str) -> dict[str, Any] | None:
         countries = countries_in(text)
         if len(countries) > 4:  # liste de participants (réunion, déclaration commune) : pas un incident localisé
             return None
+    if not categories_in(title):  # catégorie dans le résumé seulement : le lieu est celui de la mention
+        place = [c for c in countries_in(" ".join(_near_categories(text))) if c != "BY"]
+        if place:
+            countries = [c for c in countries if c in place]  # vide = réaction d'un autre pays à un fait ailleurs
     countries = [c for c in countries if c != "BY"] or countries  # la Biélorussie seule = acteur, pas cible
     if not countries or not is_event(title, text):
         return None
