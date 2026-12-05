@@ -9,6 +9,7 @@ from pathlib import Path
 from pipeline.collectors.front_deepstate import DeepStateCollector
 from pipeline.collectors.front_isw import IswCollector
 from pipeline.core import Collector, Context, load_sources, run_all
+from pipeline.geo.weekly import WeeklyFront
 from pipeline.net import allowed_hosts_from, make_fetch
 
 SOURCES_PATH = Path(__file__).with_name("sources.yaml")
@@ -21,7 +22,8 @@ REGISTRY: list[tuple[str, type]] = [
 
 
 def build_collectors(sources: dict) -> list[Collector]:
-    return [cls() for key, cls in REGISTRY if key in sources]
+    collectors: list[Collector] = [cls() for key, cls in REGISTRY if key in sources]
+    return collectors + [WeeklyFront()]
 
 
 def make_context(data_dir: Path, sources: dict) -> Context:
