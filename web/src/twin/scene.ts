@@ -99,6 +99,7 @@ export function createScene(container: HTMLElement, opts: { mode: SceneMode; cam
 
   const ready = new Promise<void>((resolve) => {
     map.once("load", () => {
+      performance.mark("twin:first-frame"); // style chargé et première image de la carte rendue
       if (mode === "3d") {
         map.setProjection({ type: "globe" });
         map.addSource("terrain", { type: "raster-dem", tiles: [TERRAIN_URL], encoding: "terrarium", tileSize: 256,
@@ -107,7 +108,6 @@ export function createScene(container: HTMLElement, opts: { mode: SceneMode; cam
       resolve();
     });
   });
-  map.once("idle", () => performance.mark("twin:first-frame"));
 
   const camera = (): Camera => {
     const c = map.getCenter();

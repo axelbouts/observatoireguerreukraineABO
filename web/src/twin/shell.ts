@@ -5,6 +5,7 @@ import { loadJSON, type Meta } from "../data";
 import { escapeHtml, fmtDate } from "../labels";
 import type { StrikesFile } from "../strikes/aggregate";
 import { createFrameCache } from "./frames";
+import { createBattleLens } from "./lenses/battle";
 import { createFrontLens } from "./lenses/front";
 import type { Lens, LensContext } from "./lenses/types";
 import { createScene, hasWebGL2, sceneMode } from "./scene";
@@ -92,7 +93,7 @@ export async function startTwin(root: HTMLElement, meta: Meta, extraLenses: (() 
 
   await scene.ready;
   const ctx: LensContext = { scene, store, frames, panel, meta };
-  const lenses: Lens[] = [createFrontLens(), ...extraLenses.map((f) => f())];
+  const lenses: Lens[] = [createFrontLens(), createBattleLens(), ...extraLenses.map((f) => f())];
   for (const l of lenses) await l.activate(ctx);
   const off = store.subscribe((s: TwinState, prev: TwinState) => {
     if (s.lens !== prev.lens) nav.innerHTML = lensBar(s.lens);

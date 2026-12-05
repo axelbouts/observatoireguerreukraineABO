@@ -93,12 +93,13 @@ export function createFrontLens(): Lens {
   const render = async (s: TwinState) => {
     if (!ctx) return;
     const my = ++token;
+    if (s.battle) { ctx.scene.setLayers("lens", []); return; } // le mode bataille a ses propres couches
     const fd = frameAt(dates, s.t);
     const frame = fd ? await ctx.frames.overview(fd) : null;
     if (my !== token || !ctx) return;
     const changes = weekChanges(loc, fd);
     ctx.scene.setLayers("lens", frontLayers(frame, changes, ctx.scene.mode));
-    if (!s.battle) ctx.panel.innerHTML = panelHtml(s, frame ? fd : null, weekly, changes, battles);
+    ctx.panel.innerHTML = panelHtml(s, frame ? fd : null, weekly, changes, battles);
   };
   return {
     id: "front",
