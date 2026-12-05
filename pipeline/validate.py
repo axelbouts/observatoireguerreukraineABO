@@ -33,6 +33,7 @@ RULES = [
     ("energy/ru_oil.json", "energy_ru_oil.schema.json"),
     ("aid/kiel.json", "aid_kiel.schema.json"),
     ("geopolitics/highlights.json", "geopolitics_highlights.schema.json"),
+    ("battles/forces.json", "battle_forces.schema.json"),
     ("front/frames/index.json", "front_frames_index.schema.json"),
     ("front/frames/w/*.json", "front_frame.schema.json"),
     ("front/frames/b/*.json", "battle_frames.schema.json"),

@@ -3,8 +3,6 @@ import shutil
 from datetime import date
 from pathlib import Path
 
-import yaml
-
 from pipeline.collectors.forces import ForcesCollector, find_units
 from pipeline.core import Context
 from pipeline.validate import validate_files
@@ -30,9 +28,6 @@ def test_collector_aggregates_by_sector(tmp_path):
     (tmp_path / "forces").mkdir()
     (tmp_path / "osint").mkdir()
     shutil.copy(ROOT / "data" / "forces" / "sectors.geojson", tmp_path / "forces")
-    (tmp_path / "forces" / "units.yaml").write_text(yaml.safe_dump({"items": [
-        {"unit": "47 ОМБр", "side": "UA", "sector": "Pokrovsk", "as_of": date(2026, 11, 30),
-         "source": {"name": "x", "url": "https://example.org"}}]}, allow_unicode=True))
     (tmp_path / "osint" / "feed.json").write_text(json.dumps({"items": [
         _item("2026-12-05T10:00:00+00:00", ["Pokrovsk"], "47 ОМБр near Pokrovsk"),
         _item("2026-12-01T10:00:00+00:00", ["Pokrovsk", "Koupiansk"], "93 ОМБр moved", ["frappe"]),
@@ -46,6 +41,6 @@ def test_collector_aggregates_by_sector(tmp_path):
     assert (p["osint_7d"], p["osint_30d"]) == (2, 3)
     assert p["by_tag"] == {"combat": 2, "frappe": 1}
     assert [u["name"] for u in p["units_cited"]] == ["47 ОМБр"]  # « 93 ОМБр » : item multi-secteurs
-    assert p["units_manual"][0]["as_of"] == "2026-11-30"
+    assert "units_manual" not in p
     assert out["Koupiansk"]["osint_30d"] == 1
     assert validate_files(tmp_path, [str(paths[0].relative_to(tmp_path))]) == []

@@ -1,5 +1,6 @@
 # Grandes batailles suivies. Zone = cercle (centre lon/lat, rayon en km) ; localités clés = points dont on suit
 # le contrôle (occupé / contesté / libre) à chaque instantané hebdomadaire de la carte du front.
+# aliases : radicaux (UA, RU, translittérations) servant à repérer la localité dans le fil OSINT.
 # Liste éditable à la main : ajouter, retirer ou déplacer une bataille ne demande aucun code.
 items:
   - id: kramatorsk
@@ -21,10 +22,10 @@ items:
     radius_km: 16
     summary: Verrou sud de la ceinture fortifiée ; infiltrations russes dans la ville depuis fin 2024.
     localities:
-      - {name: Kostiantynivka, lon: 37.71, lat: 48.53}
-      - {name: Droujkivka, lon: 37.53, lat: 48.63}
-      - {name: Ilinivka, lon: 37.62, lat: 48.53}
-      - {name: Toretsk, lon: 37.85, lat: 48.40}
+      - {name: Kostiantynivka, lon: 37.71, lat: 48.53, aliases: [Костянтинівк, Константиновк, Kostiantynivk, Kostyantynivk, Konstantinovk]}
+      - {name: Droujkivka, lon: 37.53, lat: 48.63, aliases: [Дружківк, Дружковк, Druzhkivk]}
+      - {name: Ilinivka, lon: 37.62, lat: 48.53, aliases: [Іллінівк, Ильиновк, Illinivk]}
+      - {name: Toretsk, lon: 37.85, lat: 48.40, aliases: [Торецьк, Торецк, Дзержинск]}
   - id: pokrovsk
     name: Pokrovsk–Myrnohrad–Dobropillia
     since: "2024-08-01"

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Forces en présence par bataille",
+  "type": "object",
+  "required": ["updated", "battles"],
+  "properties": {
+    "updated": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+    "battles": {"type": "object", "additionalProperties": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["side", "unit", "kind", "echelon", "anchor", "anchor_label", "start", "end", "confidence", "declared_by", "origin", "source"],
+      "properties": {
+        "side": {"enum": ["UA", "RU"]},
+        "unit": {"type": "string", "minLength": 1, "maxLength": 120},
+        "kind": {"enum": ["mécanisé", "assaut", "aéroporté", "infanterie de marine", "motorisé", "blindé", "artillerie", "drones", "défense territoriale", "garde nationale", "autre"]},
+        "echelon": {"enum": ["bataillon", "régiment", "brigade", "division", "corps", "armée"]},
+        "anchor": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}},
+        "anchor_label": {"type": "string"},
+        "start": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "end": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "confidence": {"enum": ["confirmée", "probable", "signalée"]},
+        "declared_by": {"enum": ["UA", "RU", "independent"]},
+        "origin": {"enum": ["saisie", "osint"]},
+        "note": {"type": "string", "maxLength": 400},
+        "source": {"type": "object", "additionalProperties": false, "required": ["name", "url"],
+          "properties": {"name": {"type": "string"}, "url": {"type": "string", "pattern": "^https://"}}}}}}}
+  }
+}

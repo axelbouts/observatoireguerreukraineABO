@@ -1,5 +1,0 @@
-# Unités par secteur — saisie semi-manuelle, une entrée par unité, avec source et date.
-# Champs : unit (désignation), side (RU | UA), sector (nom exact d'un secteur de sectors.geojson),
-#          as_of (date de l'information), note (optionnel), source {name, url https}.
-# Aucun ordre de bataille ouvert fiable n'existe : ne saisir que des positions sourcées et datées.
-items: []

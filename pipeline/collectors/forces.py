@@ -3,7 +3,7 @@
 Agrège, pour chaque secteur de data/forces/sectors.geojson :
 - l'activité du fil OSINT (mentions sur 7 et 30 jours, par thème, derniers items) ;
 - les unités citées dans le fil OSINT (relevé automatique par motifs : brigades, divisions, régiments…) ;
-- les unités saisies à la main dans data/forces/units.yaml (avec source et date).
+Les unités saisies à la main sont par bataille : data/battles/forces.yaml (collecteur battle_forces).
 Aucune source ouverte fiable d'ordre de bataille : l'interface l'affiche explicitement.
 """
 from __future__ import annotations
@@ -13,8 +13,6 @@ import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
-
-import yaml
 
 from pipeline.core import Context, write_json_atomic
 
@@ -55,13 +53,10 @@ class ForcesCollector:
         names = [f["properties"]["name"] for f in sectors_geo["features"]]
         osint_path = ctx.data_dir / "osint" / "feed.json"
         items = json.loads(osint_path.read_text(encoding="utf-8")).get("items", []) if osint_path.exists() else []
-        units_path = ctx.data_dir / "forces" / "units.yaml"
-        manual = (yaml.safe_load(units_path.read_text(encoding="utf-8")) or {}).get("items") or [] if units_path.exists() else []
 
         end = datetime.combine(ctx.today, datetime.min.time(), UTC) + timedelta(days=1)
         d7, d30 = (end - timedelta(days=7)).isoformat(), (end - timedelta(days=30)).isoformat()
-        out: dict[str, Any] = {n: {"osint_7d": 0, "osint_30d": 0, "by_tag": {}, "latest": [], "units_cited": {},
-                                   "units_manual": []} for n in names}
+        out: dict[str, Any] = {n: {"osint_7d": 0, "osint_30d": 0, "by_tag": {}, "latest": [], "units_cited": {}} for n in names}
         for it in items:  # du plus récent au plus ancien
             if it["date"] < d30:
                 continue
@@ -80,10 +75,6 @@ class ForcesCollector:
                         u = s["units_cited"].setdefault(name, {"name": name, "side": side, "mentions": 0,
                                                                "last_seen": it["date"], "url": it["url"]})
                         u["mentions"] += 1
-        for u in manual:
-            sec = u.get("sector")
-            if sec in out:
-                out[sec]["units_manual"].append({**u, "as_of": str(u["as_of"])})
         for s in out.values():
             s["units_cited"] = sorted(s["units_cited"].values(), key=lambda u: -u["mentions"])[:15]
         self.data_date = items[0]["date"][:10] if items else None

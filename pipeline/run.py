@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from pipeline.collectors.aid import KielAidCollector
+from pipeline.collectors.battle_forces import BattleForcesCollector
 from pipeline.collectors.battles import BattlesCollector
 from pipeline.collectors.energy import RussianOilStrikesCollector, UkrenergoCollector
 from pipeline.collectors.firms import FirmsCollector
@@ -55,7 +56,7 @@ def build_collectors(sources: dict) -> list[Collector]:
     collectors: list[Collector] = [cls() for key, cls in REGISTRY if key in sources]
     return collectors + [WeeklyFront(), LocalitiesCollector(), StatementsCollector(), DronesProductionCollector(),
                          OsintCollector(), GeopoliticsCollector(), GeoHighlightsCollector(), ForcesCollector(),
-                         BattlesCollector(), FrontFramesCollector(),
+                         BattlesCollector(), BattleForcesCollector(), FrontFramesCollector(),
                          HybridCollector(), RussianOilStrikesCollector()]
 
 

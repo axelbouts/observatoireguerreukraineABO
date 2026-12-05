@@ -24,7 +24,6 @@ export interface SectorForces {
   osint_7d: number; osint_30d: number; by_tag: Record<string, number>;
   latest: { date: string; title: string; url: string; declared_by: string; source: string }[];
   units_cited: { name: string; side: "RU" | "UA" | null; mentions: number; last_seen: string; url: string }[];
-  units_manual: { unit: string; side: "RU" | "UA"; as_of: string; note?: string; source: { name: string; url: string } }[];
 }
 
 const ext = (url: string, text: string) => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(text)}</a>`;
@@ -37,8 +36,6 @@ export function forcesHtml(name: string, f: SectorForces | undefined): string {
     <h4>Forces et activité <span class="badge">estimation, couverture partielle</span></h4>
     <p class="src">Fil OSINT : <b>${fmt(f.osint_7d)}</b> mentions en 7 j, ${fmt(f.osint_30d)} en 30 j${tags ? ` — ${tags}` : ""}.
       <a href="#/osint?sector=${encodeURIComponent(name)}">voir le fil</a></p>
-    ${f.units_manual.length ? `<p class="src">Unités signalées (saisie sourcée) :</p><ul class="units">${f.units_manual.map((u) =>
-      `<li>${side(u.side)} ${escapeHtml(u.unit)} <span class="muted">au ${escapeHtml(u.as_of)}</span> ${ext(u.source.url, "source")}</li>`).join("")}</ul>` : ""}
     ${f.units_cited.length ? `<p class="src">Unités citées dans le fil (relevé automatique, 30 j) :</p><ul class="units">${f.units_cited.slice(0, 8).map((u) =>
       `<li>${side(u.side)} ${ext(u.url, u.name)} <span class="muted">×${u.mentions}</span></li>`).join("")}</ul>` : `<p class="src">Aucune unité identifiée dans le fil sur 30 jours.</p>`}
     ${f.latest.length ? `<p class="src">Derniers éléments :</p><ul class="units">${f.latest.slice(0, 4).map((l) =>
