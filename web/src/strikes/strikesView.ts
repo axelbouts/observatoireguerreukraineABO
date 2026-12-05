@@ -55,12 +55,12 @@ export const strikesView: View = async (el) => {
 
   el.innerHTML = `
     <div class="page">
-      <header class="page-head">
+      <div class="page-head">
         <h2>Frappes aériennes russes sur l'Ukraine</h2>
         <p class="src">Chiffres <b>${declaredByLabel(data.declared_by)}</b> — bilans de
           <a href="${escapeHtml(data.source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(data.source.name)}</a>.
           Couverture : du ${fmtDate(days[0].date)} au ${fmtDate(lastDate)}${data.backfill_complete ? "" : " (historique en cours de rattrapage)"}.</p>
-      </header>
+      </div>
       <section class="tiles">
         <div class="tile"><span class="v">${fmt(w7.launched_drones)}</span><span class="l">drones lancés · 7 derniers jours</span></div>
         <div class="tile"><span class="v">${fmt(w7.launched_missiles)}</span><span class="l">missiles lancés · 7 derniers jours</span></div>
