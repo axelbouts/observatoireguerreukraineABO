@@ -4,6 +4,7 @@ from pathlib import Path
 
 import jsonschema
 import pytest
+import yaml
 
 from pipeline.collectors.front_deepstate import DeepStateCollector, build_snapshot, pick_daily_snapshots, prune_daily
 from pipeline.collectors.front_isw import IswCollector
@@ -12,8 +13,6 @@ from pipeline.geo.normalize import classify_deepstate
 
 FIX = Path(__file__).parent / "fixtures"
 SCHEMAS = Path(__file__).parents[1] / "schemas"
-import yaml
-
 RULES = yaml.safe_load((Path(__file__).parents[1] / "sources.yaml").read_text())["deepstate"]["classify"]
 DS_SRC = {"name": "DeepStateMap", "declared_by": "independent", "classify": RULES, "hosts": ["deepstatemap.live"],
           "urls": {"site": "https://deepstatemap.live", "history": "https://deepstatemap.live/api/history/public",
