@@ -1,0 +1,40 @@
+"""Point d'entrée : python -m pipeline.run [--only NAME] [--data-dir data]."""
+from __future__ import annotations
+
+import argparse
+import logging
+from datetime import UTC, datetime
+from pathlib import Path
+
+from pipeline.core import Collector, Context, load_sources, run_all
+
+SOURCES_PATH = Path(__file__).with_name("sources.yaml")
+
+
+def build_collectors(sources: dict) -> list[Collector]:
+    return []
+
+
+def make_context(data_dir: Path, sources: dict) -> Context:
+    def no_fetch(url: str) -> bytes:
+        raise RuntimeError("fetch non configuré")
+
+    return Context(data_dir=data_dir, today=datetime.now(UTC).date(), sources=sources, fetch=no_fetch)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--only")
+    ap.add_argument("--data-dir", default="data")
+    args = ap.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    sources = load_sources(SOURCES_PATH)
+    collectors = [c for c in build_collectors(sources) if not args.only or c.name == args.only]
+    data_dir = Path(args.data_dir)
+    data_dir.mkdir(parents=True, exist_ok=True)
+    run_all(collectors, make_context(data_dir, sources))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
