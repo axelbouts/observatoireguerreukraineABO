@@ -8,7 +8,7 @@ export const ROUTES: Route[] = [
   { path: "carte", label: "Carte", view: async () => (await import("./map/mapView")).mapView },
   { path: "frappes", label: "Frappes", view: async () => (await import("./strikes/strikesView")).strikesView },
   { path: "osint", label: "Fil OSINT" },
-  { path: "pertes", label: "Pertes" },
+  { path: "pertes", label: "Pertes", view: async () => (await import("./losses/lossesView")).lossesView },
   { path: "geopolitique", label: "Géopolitique" },
   { path: "drones", label: "Drones" },
 ];

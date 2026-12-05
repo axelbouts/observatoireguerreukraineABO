@@ -65,3 +65,13 @@ main { min-height: calc(100vh - 80px); }
 .uplot { font-family: inherit; color: var(--text); }
 .uplot .u-title { font-size: .9rem; font-weight: 500; }
 .u-legend .u-marker { border-radius: 2px; }
+
+/* Pertes */
+.page h3 { font-size: 1rem; margin: 1.4rem 0 .4rem; }
+.tile.loss .side { font-size: .78rem; color: var(--muted); }
+.tile.loss .v { font-size: 1.6rem; }
+.tile.loss .src { margin-top: .3rem; }
+.two-col.eq { grid-template-columns: 1fr 1fr; }
+@media (max-width: 800px) { .two-col.eq { grid-template-columns: 1fr; } }
+.filters select { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: .3rem .5rem; }
+.filters label { align-self: center; font-size: .85rem; }
