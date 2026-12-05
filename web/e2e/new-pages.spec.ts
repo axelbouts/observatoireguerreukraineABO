@@ -37,9 +37,14 @@ test("la page Frappes affiche la carte des régions et filtre par arme", async (
 test("la page Guerre hybride liste les incidents et filtre par catégorie", async ({ page }) => {
   const errors = watch(page);
   await page.goto("/#/hybride");
-  await expect(page.locator("#hlist li")).toHaveCount(2);
+  await expect(page.locator("#hlist li.incident")).toHaveCount(2);
+  const first = page.locator("#hlist li.incident").first();
+  await expect(first.locator("summary")).toHaveText("3 sources");
+  await expect(first.locator(".att")).toHaveAttribute("title", /autorité/);
+  await first.locator("summary").click();
+  await expect(first.locator("details li")).toHaveCount(3);
   await page.getByRole("button", { name: "cyber", exact: true }).click();
-  await expect(page.locator("#hlist li")).toHaveCount(1);
+  await expect(page.locator("#hlist li.incident")).toHaveCount(1);
   await expect(page.locator("#hlist")).toContainText("Allemagne");
   expect(errors).toEqual([]);
 });

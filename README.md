@@ -90,6 +90,45 @@ Une entrée par unité et par présence : bataille, camp, désignation, type, é
 Le pipeline refuse une entrée incomplète, une ancre hors de la zone de la bataille ou une fin avant le début.
 Les localités de `battles.yaml` acceptent des `aliases` (UA, RU, translittérations) pour le relevé OSINT.
 
+## Guerre hybride en Europe (`data/hybrid/incidents.json`, version 2)
+
+L'unité de compte est l'**incident**, pas l'article : un sabotage rapporté par cinq médias compte pour un, avec
+« 5 sources » dépliables (nom, lien, date, déclarant de chaque source). Les totaux par pays et par catégorie
+comptent des incidents. Règles complètes et tables de motifs : docstring de `pipeline/collectors/hybrid.py`.
+
+**Sélection d'un article** (flux spécialisés The Record, EUvsDisinfo, Notes from Poland, ERR ; fils OSINT et
+géopolitique déjà collectés) : il faut à la fois une catégorie (sabotage, drones, GNSS, câbles, cyber, désinformation,
+espionnage, flotte fantôme, frontière), un pays européen ciblé (hors Ukraine et Russie), un **signal d'événement**
+(arrêté, inculpé, détecté, abattu, endommagé, coupé, suspendu, explosion, piraté, brouillé… en anglais, français,
+ukrainien et russe) et **aucun marqueur de commentaire** dans le titre (opinion, analyse, podcast, interview, débat,
+« appelle à », « exige », conditionnel, « pourquoi », « comment », tribune signée…). Un débat parlementaire sur la
+flotte fantôme n'est donc plus un incident.
+
+**Regroupement** : deux articles décrivent le même incident s'ils sont à 3 jours ou moins d'écart, partagent une
+catégorie et un pays, et ont des titres proches (Jaccard ≥ 0,25 sur les mots normalisés, ou un nom propre distinctif
+commun : Kaliningrad, Macron…). Le titre vient de la source la plus prioritaire (saisie manuelle > flux spécialisé >
+fil général) ; l'identifiant et la date sont ceux de l'article le plus ancien. Chaque jour, les articles déjà publiés
+sont reclassés avec les nouveaux et tout est regroupé à nouveau : le résultat est déterministe et sans doublon.
+
+**Attribution**, trois niveaux, avec le nom et le déclarant de la source qui la porte :
+
+- **attribuée officiellement** : un gouvernement, une police, un parquet ou un service de renseignement est rapporté
+  comme accusant la Russie ou la Biélorussie (ou faits commis « pour le compte » des services russes, GRU/FSB/SVR
+  nommés). C'est une accusation officielle rapportée par la presse, pas une preuve publique ;
+- **soupçonnée** : la Russie est citée dans un contexte de soupçon (« suspecté », « probablement », « lié à »,
+  « prorusse ») ;
+- **non attribuée** : tout le reste, y compris quand l'article mentionne seulement la Russie.
+
+Les saisies manuelles (`data/hybrid/incidents.yaml`) gardent leur propre attribution et priment sur l'automatique.
+
+**Limites** : repérage par expressions régulières, sans compréhension du texte ; le résumé RSS est court, donc
+beaucoup d'incidents réels manquent (rappel faible) — par exemple un article titré « Comment la propagande russe… »
+est écarté même s'il décrit un fait. Les articles en langues différentes ne se regroupent pas entre eux, et le lien
+simple peut, rarement, enchaîner deux faits voisins. Le 5 décembre 2026, sur 186 articles (4 flux spécialisés + fils
+OSINT et géopolitique), deux incidents ont été retenus, tous deux jugés corrects : un incident informatique à
+l'Institut national de santé publique polonais (The Record) et le faux verbatim Macron–Burnham diffusé par les médias
+pro-Kremlin (2 articles de Meduza, attribué officiellement par Paris et Londres).
+
 ## Budgets de performance (CI)
 
 Code de la scène ≤ 800 Ko gzip (`npm run budget`) ; données de la lentille Front ≤ 1,5 Mo et mode bataille ≤ +1 Mo

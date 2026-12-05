@@ -1,7 +1,8 @@
 # Incidents hybrides saisis à la main (complètent le repérage automatique). Une entrée = un incident sourcé.
 # categories : sabotage | drones / espace aérien | brouillage GNSS | câbles / infrastructures | cyber |
 #              désinformation | espionnage | flotte fantôme | frontière / migrants
-# countries : codes ISO à 2 lettres (PL, LT, DE…) ; attribution : « Russie évoquée », « attribuée officiellement » ou « non attribuée ».
+# countries : codes ISO à 2 lettres (PL, LT, DE…) ; attribution : « attribuée officiellement », « soupçonnée » ou « non attribuée ».
+# Une saisie est regroupée avec les articles automatiques du même incident ; son titre et son attribution priment.
 # Exemple :
 # - date: 2026-11-30
 #   title: Survol de drones au-dessus de l'aéroport de …
