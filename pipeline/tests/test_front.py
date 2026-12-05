@@ -5,19 +5,16 @@ from pathlib import Path
 import jsonschema
 import pytest
 
-from pipeline.collectors.front_deepstate import DeepStateCollector, pick_daily_snapshots, prune_daily
+from pipeline.collectors.front_deepstate import DeepStateCollector, build_snapshot, pick_daily_snapshots, prune_daily
 from pipeline.collectors.front_isw import IswCollector
 from pipeline.core import Context
 from pipeline.geo.normalize import classify_deepstate
 
 FIX = Path(__file__).parent / "fixtures"
 SCHEMAS = Path(__file__).parents[1] / "schemas"
-RULES = {
-    "occupied": ["geoJSON.status.occupied", "geoJSON.territories.crimea", "geoJSON.territories.ordlo",
-                 "geoJSON.territories.tuzla"],
-    "contested": ["geoJSON.status.unknown"],
-    "ua_counteroffensive": ["geoJSON.status.dismissed"],
-}
+import yaml
+
+RULES = yaml.safe_load((Path(__file__).parents[1] / "sources.yaml").read_text())["deepstate"]["classify"]
 DS_SRC = {"name": "DeepStateMap", "declared_by": "independent", "classify": RULES, "hosts": ["deepstatemap.live"],
           "urls": {"site": "https://deepstatemap.live", "history": "https://deepstatemap.live/api/history/public",
                    "snapshot": "https://deepstatemap.live/api/history/{id}/geojson"}}
@@ -46,6 +43,44 @@ def test_classify_deepstate_from_fixture():
     assert all(lay is None for lay in points) or points == []
     assert classify_deepstate({"name": "x /// geoJSON.territories.transnistria"}, RULES) is None
     assert classify_deepstate({"name": "x /// geoJSON.status.dismissed_at {{at:02.07}}"}, RULES) == "ua_counteroffensive"
+
+
+def label(name, fill):
+    return classify_deepstate({"name": name, "fill": fill}, RULES)
+
+
+def test_classify_legacy_eras():
+    # 2022 (noms ukrainiens) et 2022-2024 (noms anglais) : couleur + noms spéciaux
+    assert label("Окуповано", "#a52714") == "occupied"
+    assert label("Рубіжне. Території зайняті ворогом", "#a52714") == "occupied"
+    assert label("Крим", "#000000") == "occupied"
+    assert label("ОРДЛО", "#000000") == "occupied"
+    assert label("Окупований Крим /// Occupied Crimea", "#880e4f") == "occupied"
+    assert label("Під питанням", "#bcaaa4") == "contested"
+    assert label("Звільнено 25.03", "#0288d1") == "ua_counteroffensive"
+    assert label("Liberated", "#0f9d58") == "ua_counteroffensive"
+    assert label("Придністров'я", "#880e4f") is None
+    assert label("Окупована Абхазія. /// Occupied Abkhazia.", "#ff5252") is None
+    # ère actuelle : le jeton prime sur la couleur
+    assert label("x /// geoJSON.territories.abkhazia", "#a52714") is None
+
+
+def test_legacy_fixture_has_occupied_and_handles_geometry_collections(tmp_path):
+    fc = json.loads((FIX / "deepstate_legacy.geojson").read_text())
+    for era in ("ua-2022", "en-2022"):
+        raw = {"type": "FeatureCollection", "features": [f for f in fc["features"] if f["properties"]["_era"] == era]}
+        snap = build_snapshot(raw, DS_SRC, date(2022, 4, 3))
+        assert {f["properties"]["layer"] for f in snap["features"]} >= {"occupied", "ua_counteroffensive"}
+
+
+def test_bad_snapshot_skipped_others_written(tmp_path):
+    snap = (FIX / "deepstate_snapshot.geojson").read_bytes()
+    routes = {DS_SRC["urls"]["history"]: json.dumps(hist((6, "2026-12-04T09:00:00.000Z"),
+                                                         (7, "2026-12-05T09:00:00.000Z"))).encode(),
+              "https://deepstatemap.live/api/history/6/geojson": b'{"type":"FeatureCollection","features":[]}',
+              "https://deepstatemap.live/api/history/7/geojson": snap}
+    DeepStateCollector().collect(ctx(tmp_path, routes, {"deepstate": DS_SRC}))
+    assert json.loads((tmp_path / "front/index.json").read_text()) == {"days": ["2026-12-05"]}
 
 
 def test_one_snapshot_per_day_latest_wins():

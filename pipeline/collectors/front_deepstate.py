@@ -50,7 +50,7 @@ def build_snapshot(raw: dict[str, Any], src: dict[str, Any], day: date) -> dict[
     by_layer: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for f in raw["features"]:
         geom = f.get("geometry") or {}
-        if geom.get("type") not in ("Polygon", "MultiPolygon"):
+        if geom.get("type") not in ("Polygon", "MultiPolygon", "GeometryCollection"):
             continue
         layer = classify_deepstate(f.get("properties") or {}, src["classify"])
         if layer:
@@ -102,11 +102,19 @@ class DeepStateCollector:
         if len(todo) > MAX_DOWNLOADS:
             log.warning("%d snapshots à rattraper, %d cette fois", len(todo), MAX_DOWNLOADS)
             todo = todo[-MAX_DOWNLOADS:]
-        written = []
+        written, failures = [], []
         for day, sid in todo:
-            raw = json.loads(ctx.fetch(src["urls"]["snapshot"].format(id=sid)))
+            try:  # un snapshot illisible est ignoré, les autres sont gardés
+                raw = json.loads(ctx.fetch(src["urls"]["snapshot"].format(id=sid)))
+                snap = build_snapshot(raw, src, day)
+            except Exception as exc:
+                log.warning("snapshot %s (%s) ignoré : %s", sid, day, exc)
+                failures.append(f"{day}: {exc}")
+                continue
             path = daily / f"{day.isoformat()}.geojson"
-            write_json_atomic(path, build_snapshot(raw, src, day))
+            write_json_atomic(path, snap)
             written.append(path)
+        if todo and not written:
+            raise ValueError(f"aucun snapshot lisible ({failures[0]})")
         prune_daily(daily, ctx.today)
         return written + [write_index(front)]

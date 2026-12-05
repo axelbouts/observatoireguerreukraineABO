@@ -12,10 +12,21 @@ SIMPLIFY_TOLERANCE = 0.0005  # ~50 m
 PRECISION = 0.0001  # ~10 m
 
 
-def classify_deepstate(props: dict[str, Any], rules: dict[str, list[str]]) -> str | None:
-    token = str(props.get("name", "")).split("///")[-1].strip()
-    for layer, prefixes in rules.items():
-        if any(token == p or token.startswith(p) for p in prefixes):
+def classify_deepstate(props: dict[str, Any], rules: dict[str, dict[str, list[str]]]) -> str | None:
+    name = str(props.get("name", ""))
+    token = name.split("///")[-1].strip()
+    if token.startswith("geoJSON."):
+        for layer, prefixes in rules["tokens"].items():
+            if any(token.startswith(p) for p in prefixes):
+                return layer
+        return None
+    low = name.lower()
+    for layer, names in rules.get("names", {}).items():
+        if any(n.lower() in low for n in names):
+            return layer
+    fill = str(props.get("fill", "")).lower()
+    for layer, fills in rules.get("fills", {}).items():
+        if fill in (f.lower() for f in fills):
             return layer
     return None
 

@@ -11,11 +11,20 @@ deepstate:
     history: https://deepstatemap.live/api/history/public
     snapshot: "https://deepstatemap.live/api/history/{id}/geojson"
   hosts: [deepstatemap.live]
-  # Classement par le jeton après le dernier "///" de properties.name
+  # Classement en 3 temps (les conventions DeepState ont changé : noms UA 2022, noms EN 2022-2024, jetons depuis) :
+  # 1) jeton "geoJSON.*" après le dernier "///" (préfixe) ; s'il y a un jeton, rien d'autre n'est essayé
+  # 2) sinon noms spéciaux (sous-chaîne, insensible à la casse)  3) sinon couleur de remplissage
   classify:
-    occupied: [geoJSON.status.occupied, geoJSON.territories.crimea, geoJSON.territories.ordlo, geoJSON.territories.tuzla]
-    contested: [geoJSON.status.unknown]
-    ua_counteroffensive: [geoJSON.status.dismissed]   # préfixe : couvre aussi dismissed_at {{...}}
+    tokens:
+      occupied: [geoJSON.status.occupied, geoJSON.territories.crimea, geoJSON.territories.ordlo, geoJSON.territories.tuzla]
+      contested: [geoJSON.status.unknown]
+      ua_counteroffensive: [geoJSON.status.dismissed]
+    names:
+      occupied: [Крим, Crimea, ОРДЛО, CADR, Тузла, Tuzla]
+    fills:
+      occupied: ["#a52714"]
+      contested: ["#bcaaa4", "#bdbdbd"]
+      ua_counteroffensive: ["#0f9d58", "#0288d1", "#01579b"]
 
 isw:
   enabled: true
