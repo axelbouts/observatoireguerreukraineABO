@@ -11,11 +11,23 @@ maplibregl.setWorkerUrl(workerUrl);
 export type SceneMode = "3d" | "2d";
 export const STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
 export const TERRAIN_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
-export const DEFAULT_CAM: Camera = { lon: 31.5, lat: 48.6, zoom: 5.2, pitch: 0, bearing: 0 };
+export const DEFAULT_CAM: Camera = { lon: 34.0, lat: 48.3, zoom: 5.3, pitch: 0, bearing: 0 };
 const ATTRIBUTION = [
   "© OpenStreetMap (ODbL)", "OpenFreeMap", "Relief : AWS Terrain Tiles", "Front : DeepStateMap, ISW",
   "Feux : NASA FIRMS", "Aide : Kiel Institute",
 ].join(" · ");
+
+/**
+ * deck.gl 9.4 (@deck.gl/mapbox) lit `map.transform.{height, elevation}`, que MapLibre 6 ne publie plus.
+ * On les fournit à partir de l'API publique ; à retirer quand deck.gl prendra MapLibre 6 en charge.
+ */
+export function shimTransform(map: maplibregl.Map): void {
+  if ((map as unknown as { transform?: unknown }).transform !== undefined) return;
+  Object.defineProperty(map, "transform", {
+    configurable: true,
+    get: () => ({ height: map.getCanvas().clientHeight, elevation: map.getTerrain() ? map.getCenterElevation() : 0 }),
+  });
+}
 
 export function sceneMode(gl2: boolean, forced?: string | null): SceneMode {
   return !gl2 || forced === "2d" ? "2d" : "3d";
@@ -63,8 +75,16 @@ const defaultFactory: SceneFactory = (container, mode, cam) => {
     pitch: mode === "3d" ? cam.pitch : 0, bearing: cam.bearing, maxPitch: mode === "3d" ? 75 : 0,
     attributionControl: { compact: true, customAttribution: ATTRIBUTION },
   });
-  map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
-  const overlay = new MapboxOverlay({ interleaved: true, layers: [] });
+  shimTransform(map);
+  // le panneau (droite) et la frise (bas) recouvrent la carte : le centre visuel en tient compte
+  const wide = container.clientWidth >= 900;
+  map.setPadding({ top: 50, bottom: wide ? 90 : Math.round(container.clientHeight * 0.45), left: 0,
+                   right: wide ? Math.min(400, container.clientWidth * 0.4) : 0 });
+  map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-left");
+  const overlay = new MapboxOverlay({
+    interleaved: true, layers: [],
+    getTooltip: ({ object }) => (object && typeof object.tooltip === "string" ? { text: object.tooltip } : null),
+  });
   map.addControl(overlay);
   return { map: map as unknown as MapLike, overlay };
 };
