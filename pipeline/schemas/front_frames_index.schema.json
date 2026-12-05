@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Index des images du front",
+  "type": "object",
+  "required": ["updated", "dates", "battles"],
+  "properties": {
+    "updated": {"type": "string"},
+    "dates": {"type": "array", "items": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"}},
+    "battles": {"type": "object", "additionalProperties": {
+      "type": "object", "required": ["file", "bytes"],
+      "properties": {"file": {"type": "string", "pattern": "^front/frames/b/[a-z0-9_-]+\\.json$"}, "bytes": {"type": "integer", "minimum": 0}}}}
+  }
+}

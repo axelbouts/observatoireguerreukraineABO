@@ -12,6 +12,7 @@ from pipeline.collectors.energy import RussianOilStrikesCollector, UkrenergoColl
 from pipeline.collectors.firms import FirmsCollector
 from pipeline.collectors.forces import ForcesCollector
 from pipeline.collectors.front_deepstate import DeepStateCollector
+from pipeline.collectors.front_frames import FrontFramesCollector
 from pipeline.collectors.front_isw import IswCollector
 from pipeline.collectors.geopolitics import GeopoliticsCollector
 from pipeline.collectors.hybrid import HybridCollector
@@ -54,7 +55,8 @@ def build_collectors(sources: dict) -> list[Collector]:
     collectors: list[Collector] = [cls() for key, cls in REGISTRY if key in sources]
     return collectors + [WeeklyFront(), LocalitiesCollector(), StatementsCollector(), DronesProductionCollector(),
                          OsintCollector(), GeopoliticsCollector(), GeoHighlightsCollector(), ForcesCollector(),
-                         BattlesCollector(), HybridCollector(), RussianOilStrikesCollector()]
+                         BattlesCollector(), FrontFramesCollector(),
+                         HybridCollector(), RussianOilStrikesCollector()]
 
 
 def make_context(data_dir: Path, sources: dict) -> Context:
