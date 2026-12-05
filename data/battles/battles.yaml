@@ -1,0 +1,88 @@
+# Grandes batailles suivies. Zone = cercle (centre lon/lat, rayon en km) ; localités clés = points dont on suit
+# le contrôle (occupé / contesté / libre) à chaque instantané hebdomadaire de la carte du front.
+# Liste éditable à la main : ajouter, retirer ou déplacer une bataille ne demande aucun code.
+items:
+  - id: kramatorsk
+    name: Kramatorsk–Sloviansk
+    since: "2025-12-01"
+    center: [37.58, 48.79]
+    radius_km: 25
+    summary: Dernière grande agglomération du Donbass sous contrôle ukrainien ; poussée russe depuis Siversk et le canal Siverskyi Donets–Donbass.
+    localities:
+      - {name: Kramatorsk, lon: 37.56, lat: 48.72}
+      - {name: Sloviansk, lon: 37.61, lat: 48.85}
+      - {name: Mykolaïvka, lon: 37.71, lat: 48.86}
+      - {name: Raïhorodok, lon: 37.71, lat: 48.79}
+      - {name: Tchassiv Iar, lon: 37.84, lat: 48.59}
+  - id: kostiantynivka
+    name: Kostiantynivka–Droujkivka
+    since: "2024-10-01"
+    center: [37.68, 48.53]
+    radius_km: 16
+    summary: Verrou sud de la ceinture fortifiée ; infiltrations russes dans la ville depuis fin 2024.
+    localities:
+      - {name: Kostiantynivka, lon: 37.71, lat: 48.53}
+      - {name: Droujkivka, lon: 37.53, lat: 48.63}
+      - {name: Ilinivka, lon: 37.62, lat: 48.53}
+      - {name: Toretsk, lon: 37.85, lat: 48.40}
+  - id: pokrovsk
+    name: Pokrovsk–Myrnohrad–Dobropillia
+    since: "2024-08-01"
+    center: [37.15, 48.35]
+    radius_km: 22
+    summary: Ancien nœud logistique de l'ouest du Donbass ; combats vers Dobropillia et Rodynske.
+    localities:
+      - {name: Pokrovsk, lon: 37.18, lat: 48.28}
+      - {name: Myrnohrad, lon: 37.26, lat: 48.30}
+      - {name: Rodynske, lon: 37.34, lat: 48.36}
+      - {name: Dobropillia, lon: 37.09, lat: 48.47}
+      - {name: Bilytske, lon: 37.18, lat: 48.42}
+  - id: huliaipole
+    name: Houliaïpole
+    since: "2025-11-01"
+    center: [36.26, 47.66]
+    radius_km: 20
+    summary: Offensive russe sur le nord-est de l'oblast de Zaporijjia, contre-attaques ukrainiennes depuis février 2026.
+    localities:
+      - {name: Houliaïpole, lon: 36.26, lat: 47.66}
+      - {name: Ternuvate, lon: 35.99, lat: 47.81}
+      - {name: Zaliznytchne, lon: 36.18, lat: 47.62}
+  - id: zaporizhzhia
+    name: Front de Zaporijjia (Stepnohirsk–Orikhiv)
+    since: "2025-10-01"
+    center: [35.65, 47.55]
+    radius_km: 22
+    summary: Approches sud de Zaporijjia ; menace d'artillerie et de drones sur la ville.
+    localities:
+      - {name: Stepnohirsk, lon: 35.50, lat: 47.59}
+      - {name: Orikhiv, lon: 35.79, lat: 47.57}
+      - {name: Kamianske, lon: 35.40, lat: 47.49}
+  - id: kupiansk
+    name: Koupiansk
+    since: "2025-08-01"
+    center: [37.62, 49.71]
+    radius_km: 20
+    summary: Tête de pont russe sur l'Oskil ; contre-offensive ukrainienne fin 2025.
+    localities:
+      - {name: Koupiansk, lon: 37.62, lat: 49.71}
+      - {name: Koupiansk-Vouzlovyï, lon: 37.68, lat: 49.65}
+      - {name: Petropavlivka, lon: 37.75, lat: 49.68}
+  - id: lyman
+    name: Lyman–Siversk
+    since: "2025-06-01"
+    center: [37.95, 48.97]
+    radius_km: 22
+    summary: Axe nord vers Sloviansk ; Siversk prise par la Russie fin 2025.
+    localities:
+      - {name: Lyman, lon: 37.81, lat: 48.99}
+      - {name: Siversk, lon: 38.10, lat: 48.87}
+      - {name: Riznykivka, lon: 37.96, lat: 48.92}
+  - id: vovchansk
+    name: Vovtchansk (nord de Kharkiv)
+    since: "2024-05-10"
+    center: [36.94, 50.29]
+    radius_km: 15
+    summary: Zone tampon russe au nord de Kharkiv depuis l'offensive de mai 2024.
+    localities:
+      - {name: Vovtchansk, lon: 36.94, lat: 50.29}
+      - {name: Lyptsi, lon: 36.43, lat: 50.20}

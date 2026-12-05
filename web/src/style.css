@@ -116,3 +116,30 @@ button.link { background: none; border: 0; color: var(--accent); cursor: pointer
 .sector-panel .badge { font-size: .65rem; color: var(--warn); border-color: #6b5420; font-weight: 400; }
 ul.units { list-style: none; padding: 0; margin: .2rem 0 .5rem; font-size: .78rem; }
 ul.units li { padding: .15rem 0; } ul.units a { color: var(--accent); }
+
+/* Choroplèthe des régions */
+.choro { width: 100%; height: auto; background: #12161b; border-radius: 6px; }
+.choro path { stroke: #0b0e12; stroke-width: 0.8; }
+.choro path:hover { stroke: #e8ecf0; stroke-width: 1.5; }
+
+/* Batailles */
+.battle { border-top: 1px solid #2a3039; padding: 1.2rem 0; }
+.battle h4 { margin: .6rem 0 .3rem; }
+.tile .v.tempo { font-size: 1rem; }
+.st { padding: .1rem .45rem; border-radius: 4px; font-size: .85em; }
+.st-ru { background: #5a2420; color: #ffb4a8; }
+.st-cont { background: #5a4518; color: #ffd98a; }
+.st-ua { background: #1b3a5a; color: #a8d1ff; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; }
+.chips a { padding: .2rem .6rem; border: 1px solid #2a3039; border-radius: 999px; text-decoration: none; }
+ul.links { list-style: none; padding: 0; margin: 0; }
+ul.links li { margin-bottom: .5rem; }
+
+/* Accueil */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 1rem; }
+.card { background: #151a20; border: 1px solid #2a3039; border-radius: 8px; padding: .9rem 1.1rem; }
+.card h3 { margin-top: 0; }
+.spark line { stroke: #3a424d; stroke-width: 1; }
+.spark polyline { fill: none; stroke: #e5604f; stroke-width: 1.5; }
+ul.links a { color: var(--text); text-decoration: none; } ul.links a:hover { text-decoration: underline; }
+.card p a, .chips a { color: var(--accent); }

@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from pipeline.core import Context, source_ref, write_json_atomic
+from pipeline.geo.oblasts import find_oblasts
 from pipeline.telegram import crawl_channel, plain
 
 log = logging.getLogger(__name__)
@@ -107,6 +108,67 @@ def parse_report(post: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
+# --- Alertes en temps réel (« 🏍 Харківщина: реактивний БпЛА на Лозову ») -------------
+
+WEAPONS: list[tuple[str, re.Pattern[str]]] = [
+    ("balistique", re.compile(r"☄|баліст", re.I)),
+    ("croisière", re.compile(r"крилат", re.I)),
+    ("bombe guidée", re.compile(r"💣|КАБ|керован\w* авіаційн\w* бомб", re.I)),
+    ("drone à réaction", re.compile(r"🏍|реактивн\w* БпЛА", re.I)),
+    ("drone", re.compile(r"🛵|БпЛА|безпілотн|шахед", re.I)),
+]
+
+
+def parse_threat(post: dict[str, Any]) -> dict[str, Any] | None:
+    """Alerte de menace -> {date, weapon, oblasts, text} ; None pour les autres messages (dont les bilans)."""
+    text = post["text"]
+    if not text or "противник" in text[:400] or "ЗБИТО" in text[:200]:
+        return None
+    line = text.split("\n", 1)[0][:300]
+    weapon = next((w for w, rx in WEAPONS if rx.search(line)), None)
+    oblasts = find_oblasts(line)
+    if not weapon or not oblasts:
+        return None
+    local = (datetime.fromisoformat(post["datetime"]) + KYIV_OFFSET).date()
+    return {"date": local.isoformat(), "weapon": weapon, "oblasts": oblasts, "text": line, "id": post["id"]}
+
+
+def add_threats(days: dict[str, dict[str, dict[str, int]]], threats: list[dict[str, Any]]) -> None:
+    """Ajoute aux comptes {date: {oblast: {arme: n}}} ; un texte répété le même jour compte une fois."""
+    seen: set[tuple[str, str]] = set()
+    for t in sorted(threats, key=lambda t: t["id"]):
+        if (t["date"], t["text"]) in seen:
+            continue
+        seen.add((t["date"], t["text"]))
+        day = days.setdefault(t["date"], {})
+        for iso in t["oblasts"]:
+            day.setdefault(iso, {})
+            day[iso][t["weapon"]] = day[iso].get(t["weapon"], 0) + 1
+
+
+def parse_post(post: dict[str, Any]) -> dict[str, Any] | None:
+    r = parse_report(post)
+    if r:
+        return {**r, "kind": "report"}
+    t = parse_threat(post)
+    return {**t, "kind": "threat"} if t else None
+
+
+ALERTS_RETENTION_DAYS = 400
+
+
+def write_alerts(path: Path, src: dict, today: date, threats: list[dict[str, Any]]) -> None:
+    prev = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    days = prev.get("days", {})
+    add_threats(days, threats)
+    cutoff = (today - timedelta(days=ALERTS_RETENTION_DAYS)).isoformat()
+    days = {d: days[d] for d in sorted(days) if d >= cutoff}
+    write_json_atomic(path, {
+        "source": source_ref(src), "declared_by": src["declared_by"], "updated": today.isoformat(),
+        "since": prev.get("since") or (min(days) if days else None), "weapons": [w for w, _ in WEAPONS],
+        "days": days})
+
+
 def _total(d: dict[str, Any]) -> int:
     return d["launched"]["missiles"] + d["launched"]["drones"]
 
@@ -144,11 +206,14 @@ class AirforceCollector:
             "done": state.get("backfill_complete", False),
             "gaps": [list(g) for g in state.get("gaps", [])],
         }
-        reports: list[dict[str, Any]] = []
+        found: list[dict[str, Any]] = []
         try:
-            crawl_channel(ctx.fetch, src["urls"]["feed"], st, parse_report, reports,
+            crawl_channel(ctx.fetch, src["urls"]["feed"], st, parse_post, found,
                           max_pages=self.max_pages, delay=self.delay, backfill_until=WAR_START)
         finally:
+            reports = [{k: v for k, v in f.items() if k != "kind"} for f in found if f["kind"] == "report"]
+            alerts_path = ctx.data_dir / "strikes" / "alerts_by_oblast.json"
+            write_alerts(alerts_path, src, ctx.today, [f for f in found if f["kind"] == "threat"])
             days = merge_days(state.get("days", []), reports)
             write_json_atomic(path, {
                 "source": source_ref(src), "declared_by": src["declared_by"],
@@ -157,4 +222,4 @@ class AirforceCollector:
                 "days": days,
             })
             self.data_date = days[-1]["date"] if days else None
-        return [path]
+        return [path, alerts_path]

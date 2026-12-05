@@ -4,6 +4,7 @@ import { loadJSON } from "../data";
 import { declaredByLabel, escapeHtml, fmt, fmtDate } from "../labels";
 import type { View } from "../router";
 import { aggregate, topModels, type Bucket, type Period, type StrikesFile } from "./aggregate";
+import { colorFor, pathOf, projector, totalsByOblast, type AlertsFile, type OblastFeature } from "./regions";
 
 const C_LAUNCHED = "#e5604f";
 const C_DESTROYED = "#3d8fd6";
@@ -73,6 +74,7 @@ export const strikesView: View = async (el) => {
       <section class="charts"><div id="c-drones"></div><div id="c-missiles"></div></section>
       <p class="src">Le taux d'interception ne compte que les bilans qui publient les interceptions (les bilans de journée ne les donnent souvent pas).
         Les drones « neutralisés » incluent le brouillage électronique (y compris les leurres « perdus en localisation » publiés à part en 2024-2025). « Lancés » inclut les leurres (Gerbera, « Parodiya »).</p>
+      <section id="regions"></section>
       <section class="two-col">
         <div><h3>Missiles par type (cumul, quand le nombre est publié)</h3>
           <table class="tbl"><tbody>${top.map((t) => `<tr><td>${escapeHtml(t.model)}</td><td class="num">${fmt(t.launched)}</td></tr>`).join("") || `<tr><td>—</td></tr>`}</tbody></table></div>
@@ -97,9 +99,53 @@ export const strikesView: View = async (el) => {
       chart(el.querySelector("#c-drones")!, `Drones d'attaque et leurres — par ${PERIOD_LABEL[p].toLowerCase()}`, b, "drones"),
       chart(el.querySelector("#c-missiles")!, `Missiles — par ${PERIOD_LABEL[p].toLowerCase()}`, b, "missiles"),
     ];
-    el.querySelectorAll<HTMLButtonElement>(".filters button").forEach((btn) => btn.classList.toggle("active", btn.dataset.p === p));
+    el.querySelectorAll<HTMLButtonElement>("button[data-p]").forEach((btn) => btn.classList.toggle("active", btn.dataset.p === p));
   };
-  el.querySelectorAll<HTMLButtonElement>(".filters button").forEach((btn) =>
+  el.querySelectorAll<HTMLButtonElement>("button[data-p]").forEach((btn) =>
     btn.addEventListener("click", () => render(btn.dataset.p as Period)));
   render(days.length > 120 ? "week" : "day");
+  await regionsSection(el.querySelector<HTMLElement>("#regions")!);
 };
+
+const WINDOWS = [1, 7, 30, 90];
+
+async function regionsSection(box: HTMLElement): Promise<void> {
+  const [alerts, geo] = await Promise.all([
+    loadJSON<AlertsFile>("strikes/alerts_by_oblast.json"),
+    loadJSON<{ features: OblastFeature[] }>("geo/oblasts.geojson"),
+  ]);
+  if (!alerts || !geo || !Object.keys(alerts.days).length) return;
+  const proj = projector(640);
+  const names = Object.fromEntries(geo.features.map((f) => [f.properties.iso, f.properties.fr]));
+  let win = 7;
+  let weapon: string | null = null;
+  const draw = () => {
+    const { totals, from, to } = totalsByOblast(alerts, win, weapon);
+    const max = Math.max(0, ...Object.values(totals));
+    const rank = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+    box.innerHTML = `
+      <h3>Régions visées — alertes de menace aérienne</h3>
+      <div class="filters" role="group" aria-label="Période">${WINDOWS.map((w) =>
+        `<button data-w="${w}" class="${w === win ? "active" : ""}">${w === 1 ? "Dernier jour" : `${w} j`}</button>`).join("")}</div>
+      <div class="filters" role="group" aria-label="Arme">${[null, ...alerts.weapons].map((w) =>
+        `<button data-a="${escapeHtml(w ?? "")}" class="${w === weapon ? "active" : ""}">${escapeHtml(w ?? "toutes armes")}</button>`).join("")}</div>
+      <div class="two-col">
+        <svg class="choro" viewBox="0 0 ${640} ${proj.height}" role="img" aria-label="Carte des alertes par région">
+          ${geo.features.map((f) => {
+            const n = totals[f.properties.iso] ?? 0;
+            return `<path d="${pathOf(f.geometry, proj.xy)}" fill="${colorFor(n, max)}"><title>${escapeHtml(f.properties.fr)} : ${fmt(n)} alerte(s)</title></path>`;
+          }).join("")}
+        </svg>
+        <table class="tbl"><thead><tr><th>Région</th><th class="num">Alertes</th></tr></thead><tbody>
+          ${rank.slice(0, 12).map(([iso, n]) => `<tr><td>${escapeHtml(names[iso] ?? iso)}</td><td class="num">${fmt(n)}</td></tr>`).join("") || `<tr><td>—</td></tr>`}
+        </tbody></table>
+      </div>
+      <p class="src">Du ${fmtDate(from)} au ${fmtDate(to)}. Messages d'alerte en temps réel publiés par
+        <a href="${escapeHtml(alerts.source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(alerts.source.name)}</a>
+        (${declaredByLabel(alerts.declared_by)}) : une alerte = une région nommée comme cible ou survolée, pas un impact confirmé.
+        Kyiv-ville est comptée avec sa région.</p>`;
+    box.querySelectorAll<HTMLButtonElement>("button[data-w]").forEach((b) => b.addEventListener("click", () => { win = Number(b.dataset.w); draw(); }));
+    box.querySelectorAll<HTMLButtonElement>("button[data-a]").forEach((b) => b.addEventListener("click", () => { weapon = b.dataset.a || null; draw(); }));
+  };
+  draw();
+}

@@ -14,6 +14,7 @@ RULES = [
     ("front/weekly.json", "front_weekly.schema.json"),
     ("strikes/daily.json", "strikes.schema.json"),
     ("strikes/ru_mod_drones.json", "strikes_ru_mod.schema.json"),
+    ("strikes/alerts_by_oblast.json", "strikes_alerts.schema.json"),
     ("losses/ua_gs.json", "losses_history.schema.json"),
     ("losses/mediazona.json", "losses_history.schema.json"),
     ("losses/ualosses.json", "losses_history.schema.json"),
@@ -23,6 +24,7 @@ RULES = [
     ("osint/feed.json", "osint.schema.json"),
     ("geopolitics/feed.json", "geopolitics.schema.json"),
     ("forces/by_sector.json", "forces.schema.json"),
+    ("battles/battles.json", "battles.schema.json"),
     ("geopolitics/highlights.json", "geopolitics_highlights.schema.json"),
 ]
 

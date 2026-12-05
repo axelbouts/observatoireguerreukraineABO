@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Grandes batailles : contrôle par zone et localités clés",
+  "type": "object",
+  "required": ["updated", "snapshot", "battles"],
+  "properties": {
+    "updated": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+    "snapshot": {"type": ["string", "null"]},
+    "battles": {"type": "array", "items": {
+      "type": "object",
+      "required": ["id", "name", "since", "center", "radius_km", "summary", "area_km2", "series", "localities", "osint", "tempo_4w", "share_occupied"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9_-]+$"},
+        "center": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+        "series": {"type": "array", "items": {"type": "object", "required": ["week", "snapshot", "occupied_km2", "contested_km2"]}},
+        "localities": {"type": "array", "items": {
+          "type": "object", "required": ["name", "lon", "lat", "status", "history"],
+          "properties": {"status": {"enum": ["occupée", "contestée", "ukrainienne", null]},
+                         "history": {"type": "array", "items": {"type": "object", "required": ["since", "status"]}}}}},
+        "osint": {"type": "array", "items": {"type": "object", "required": ["date", "title", "url", "declared_by"],
+                                             "properties": {"url": {"type": "string", "pattern": "^https://"}}}},
+        "tempo_4w": {"type": ["number", "null"]},
+        "share_occupied": {"type": ["number", "null"]}}}}
+  }
+}

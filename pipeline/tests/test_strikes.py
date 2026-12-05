@@ -101,7 +101,10 @@ def test_collect_writes_valid_file(tmp_path):
     ctx = Context(data_dir=tmp_path, today=date(2026, 12, 5), sources={"airforce_ua": SRC}, fetch=fetch)
     files = AirforceCollector(max_pages=1).collect(ctx)
     out = json.loads((tmp_path / "strikes/daily.json").read_text())
-    assert files == [tmp_path / "strikes/daily.json"]
+    assert files == [tmp_path / "strikes/daily.json", tmp_path / "strikes/alerts_by_oblast.json"]
+    alerts = json.loads((tmp_path / "strikes/alerts_by_oblast.json").read_text())
+    assert alerts["days"] and alerts["declared_by"] == "UA"
+    jsonschema.validate(alerts, json.loads((SCHEMAS / "strikes_alerts.schema.json").read_text()))
     assert out["declared_by"] == "UA"
     assert any(d["date"] == "2026-12-05" for d in out["days"])
     jsonschema.validate(out, json.loads((SCHEMAS / "strikes.schema.json").read_text()))
