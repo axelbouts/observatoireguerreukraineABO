@@ -3,7 +3,22 @@ import type { FrameCache } from "../frames";
 import type { Scene } from "../scene";
 import type { LensId, Store, TwinState } from "../state";
 
-export interface LensContext { scene: Scene; store: Store; frames: FrameCache; panel: HTMLElement; meta: Meta }
+/** Éléments de l'interface que les lentilles remplissent (la coquille les dispose). */
+export interface LensUi {
+  /** Contenu du tiroir « Détails ». */
+  drawer: HTMLElement;
+  /** Trois chiffres clés du bandeau haut (HTML, chacun avec son déclarant). */
+  setKpis(html: string): void;
+  /** Légende compacte en bas à gauche. */
+  setLegend(html: string): void;
+  /** Titre contextuel du bandeau (« Front », nom de la bataille) et bouton de retour éventuel. */
+  setTitle(title: string, back?: boolean): void;
+  /** Infobulle près du pointeur (null pour la cacher). */
+  tip(html: string | null, at?: { x: number; y: number }): void;
+  openDrawer(open?: boolean): void;
+}
+
+export interface LensContext { scene: Scene; store: Store; frames: FrameCache; ui: LensUi; meta: Meta }
 
 export interface Lens {
   id: LensId | "bataille";
@@ -12,6 +27,3 @@ export interface Lens {
   update(s: TwinState, prev: TwinState): Promise<void>;
   deactivate(): void;
 }
-
-/** Objet affichable dont le survol donne une infobulle (voir scene.ts). */
-export interface Tip { tooltip?: string }

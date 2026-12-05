@@ -2,9 +2,11 @@
 import { loadJSON } from "../data";
 
 export type MP = number[][][][];
+/** MultiLineString : ligne de contact (contour du territoire occupé sans frontière, côtes ni cercle de découpe). */
+export type ML = number[][][];
 export interface FramesIndex { updated: string; dates: string[]; battles: Record<string, { file: string; bytes: number }> }
-export interface OverviewFrame { date: string; layers: Record<"occupied" | "contested" | "gained" | "lost", MP> }
-export interface BattleFrame { date: string; occupied: MP; contested: MP }
+export interface OverviewFrame { date: string; layers: Record<"occupied" | "contested" | "gained" | "lost", MP>; frontline?: ML }
+export interface BattleFrame { date: string; occupied: MP; contested: MP; gained?: MP; lost?: MP; frontline?: ML }
 export interface BattleFrames { id: string; bbox: [number, number, number, number]; frames: BattleFrame[] }
 
 /** Dernière date ≤ t (dates croissantes) ; null si t précède la première image. */

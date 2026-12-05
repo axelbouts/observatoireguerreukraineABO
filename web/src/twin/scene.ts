@@ -1,36 +1,23 @@
-/** Scène unique du jumeau : carte MapLibre (globe + relief Terrarium) surmontée d'un overlay deck.gl. */
-import type { Layer } from "@deck.gl/core";
-import { MapboxOverlay } from "@deck.gl/mapbox";
+/**
+ * Scène unique du jumeau : carte MapLibre (satellite, relief, ciel), couches natives fournies par les lentilles.
+ * Les lentilles ne manipulent que des sources GeoJSON, des spécifications de couches et des repères HTML.
+ */
 import * as maplibregl from "maplibre-gl";
+import type { LayerSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import { BEFORE_LABELS, buildStyle, TERRAIN_OVERVIEW } from "./basemap";
 import type { Camera } from "./state";
 
 maplibregl.setWorkerUrl(workerUrl);
 
-/** "none" : pas de carte (WebGL2 absent ou création impossible) — panneau et frise restent utilisables. */
+/** "none" : pas de carte (WebGL2 absent ou création impossible) — tiroir et frise restent utilisables. */
 export type SceneMode = "3d" | "2d" | "none";
-export const STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
-export const TERRAIN_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
-export const DEFAULT_CAM: Camera = { lon: 34.0, lat: 48.3, zoom: 5.3, pitch: 0, bearing: 0 };
-const ATTRIBUTION = [
-  "© OpenStreetMap (ODbL)", "OpenFreeMap", "Relief : AWS Terrain Tiles", "Front : DeepStateMap, ISW",
-  "Feux : NASA FIRMS", "Aide : Kiel Institute",
-].join(" · ");
+/** Vue d'ensemble : légèrement inclinée pour que relief et horizon se lisent dès l'ouverture. */
+export const DEFAULT_CAM: Camera = { lon: 35.6, lat: 47.2, zoom: 5.75, pitch: 38, bearing: -8 };
+export const DATA_ATTRIBUTION = "Front : DeepStateMap · Feux : NASA FIRMS · Forces : déclarants indiqués";
 
-/**
- * deck.gl 9.4 (@deck.gl/mapbox) lit `map.transform.{height, elevation}`, que MapLibre 6 ne publie plus.
- * On les fournit à partir de l'API publique ; à retirer quand deck.gl prendra MapLibre 6 en charge.
- */
-export function shimTransform(map: maplibregl.Map): void {
-  if ((map as unknown as { transform?: unknown }).transform !== undefined) return;
-  Object.defineProperty(map, "transform", {
-    configurable: true,
-    get: () => ({ height: map.getCanvas().clientHeight, elevation: map.getTerrain() ? map.getCenterElevation() : 0 }),
-  });
-}
-
-/** MapLibre 6 et deck.gl 9 exigent WebGL2, même en projection plane : sans lui, pas de carte du tout. */
+/** MapLibre 6 exige WebGL2, même en projection plane : sans lui, pas de carte du tout. */
 export function sceneMode(gl2: boolean, forced?: string | null): SceneMode {
   if (!gl2) return "none";
   return forced === "2d" ? "2d" : "3d";
@@ -46,31 +33,57 @@ export function hasWebGL2(): boolean {
   }
 }
 
+type Handler = (...a: unknown[]) => void;
 /** Sous-ensemble de maplibregl.Map utilisé par la scène (remplaçable en test). */
 export interface MapLike {
-  on(ev: string, fn: (...a: unknown[]) => void): unknown;
-  once(ev: string, fn: (...a: unknown[]) => void): unknown;
+  on(ev: string, a: unknown, b?: unknown): unknown;
+  off(ev: string, a: unknown, b?: unknown): unknown;
+  once(ev: string, fn: Handler): unknown;
   addSource(id: string, src: unknown): unknown;
   getSource(id: string): unknown;
+  addLayer(spec: unknown, before?: string): unknown;
+  getLayer(id: string): unknown;
+  removeLayer(id: string): unknown;
+  setPaintProperty(id: string, prop: string, value: unknown): unknown;
+  addImage(id: string, img: unknown, opts?: unknown): unknown;
+  hasImage(id: string): boolean;
   setTerrain(t: { source: string; exaggeration: number } | null): unknown;
-  setProjection(p: { type: string }): unknown;
   flyTo(o: Record<string, unknown>): unknown;
+  project(ll: [number, number]): { x: number; y: number };
   getCenter(): { lng: number; lat: number };
   getZoom(): number; getPitch(): number; getBearing(): number;
-  addControl(c: unknown, pos?: string): unknown;
-  isStyleLoaded(): boolean | void;
+  getCanvas(): { style: { cursor: string } };
   remove(): void;
 }
-export interface OverlayLike { setProps(p: { layers: Layer[] }): void; finalize(): void }
+export interface MarkerHandle { setLngLat(ll: [number, number]): void; remove(): void }
+export interface Built { map: MapLike; marker(el: HTMLElement, ll: [number, number]): MarkerHandle }
+export type SceneFactory = (container: HTMLElement, mode: "3d" | "2d", cam: Camera) => Built;
+export type GeoJSONData = GeoJSON.FeatureCollection | GeoJSON.Feature;
+export interface LayerEvent { features?: { properties: Record<string, unknown> }[]; lngLat?: { lng: number; lat: number } }
 
 export interface Scene {
-  map: MapLike;
   mode: SceneMode;
-  setLayers(owner: string, layers: Layer[]): void;
+  /** Crée la source GeoJSON ou remplace ses données. */
+  setSource(id: string, data: GeoJSONData): void;
+  /** Ajoute les couches absentes, sous les étiquettes du fond de carte sauf `before` explicite. */
+  addLayers(specs: LayerSpecification[], before?: string): void;
+  removeLayers(ids: string[]): void;
+  setPaint(id: string, prop: string, value: unknown): void;
+  addImage(id: string, img: HTMLImageElement | ImageData, pixelRatio?: number): void;
+  addMarker(el: HTMLElement, ll: [number, number]): MarkerHandle;
+  /** Coordonnées écran d'un point (null sans carte). */
+  project(ll: [number, number]): { x: number; y: number } | null;
+  /** Événement de couche (clic, survol) ; renvoie la fonction de désabonnement. */
+  onLayer(ev: "click" | "mousemove" | "mouseleave", layer: string, fn: (e: LayerEvent) => void): () => void;
+  /** Mouvement de caméra (chaque image) ; renvoie la fonction de désabonnement. */
+  onMove(fn: () => void): () => void;
+  setCursor(c: string): void;
   flyTo(cam: Partial<Camera>, opts?: { duration?: number; terrain?: number }): void;
   camera(): Camera;
   onCamera(fn: (c: Camera) => void): void;
-  /** Résolue au chargement du style ; ne l'est jamais si le fond de carte est inaccessible : ne pas l'attendre. */
+  /** Appelée une fois si l'image satellite ne se charge pas (plusieurs échecs, aucun succès). */
+  onImageryFailure(fn: () => void): void;
+  /** Résolue au chargement du style. */
   ready: Promise<void>;
   loaded(): boolean;
   destroy(): void;
@@ -79,69 +92,81 @@ export interface Scene {
 /** Scène sans carte : mêmes méthodes, sans effet. */
 function emptyScene(cam: Camera | null): Scene {
   const c = cam ?? DEFAULT_CAM;
+  const noop = () => {};
   return {
-    map: null as unknown as MapLike, mode: "none", ready: Promise.resolve(), loaded: () => false,
-    camera: () => c, setLayers() {}, flyTo() {}, onCamera() {}, destroy() {},
+    mode: "none", ready: Promise.resolve(), loaded: () => false, camera: () => c,
+    setSource: noop, addLayers: noop, removeLayers: noop, setPaint: noop, addImage: noop,
+    addMarker: () => ({ setLngLat: noop, remove: noop }), project: () => null, onLayer: () => noop, onMove: () => noop,
+    setCursor: noop, flyTo: noop, onCamera: noop, onImageryFailure: noop, destroy: noop,
   };
 }
 
-export interface SceneFactory { (container: HTMLElement, mode: SceneMode, cam: Camera): { map: MapLike; overlay: OverlayLike } }
-
 const defaultFactory: SceneFactory = (container, mode, cam) => {
   const map = new maplibregl.Map({
-    container, style: STYLE_URL, center: [cam.lon, cam.lat], zoom: cam.zoom,
+    container, style: buildStyle(mode), center: [cam.lon, cam.lat], zoom: cam.zoom,
     pitch: mode === "3d" ? cam.pitch : 0, bearing: cam.bearing, maxPitch: mode === "3d" ? 75 : 0,
-    attributionControl: { compact: true, customAttribution: ATTRIBUTION },
+    attributionControl: false, fadeDuration: 150,
   });
-  shimTransform(map);
-  // le panneau (droite) et la frise (bas) recouvrent la carte : le centre visuel en tient compte
-  const wide = container.clientWidth >= 900;
-  map.setPadding({ top: 50, bottom: wide ? 90 : Math.round(container.clientHeight * 0.45), left: 0,
-                   right: wide ? Math.min(400, container.clientWidth * 0.4) : 0 });
-  map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-left");
-  const overlay = new MapboxOverlay({
-    interleaved: true, layers: [],
-    getTooltip: ({ object }) => (object && typeof object.tooltip === "string" ? { text: object.tooltip } : null),
-  });
-  map.addControl(overlay);
-  return { map: map as unknown as MapLike, overlay };
+  map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: DATA_ATTRIBUTION }), "bottom-right");
+  // bandeau (haut) et frise (bas) recouvrent la carte : le centre visuel en tient compte
+  map.setPadding({ top: 60, bottom: container.clientWidth >= 900 ? 96 : 150, left: 0, right: 0 });
+  map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
+  return {
+    map: map as unknown as MapLike,
+    marker(el, ll) {
+      const m = new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat(ll).addTo(map);
+      return { setLngLat: (p) => void m.setLngLat(p), remove: () => void m.remove() };
+    },
+  };
 };
+
+const IMAGERY_SOURCES = new Set(["s2", "esri"]);
 
 export function createScene(container: HTMLElement, opts: { mode: SceneMode; cam: Camera | null },
                             factory: SceneFactory = defaultFactory): Scene {
   const { mode } = opts;
   if (mode === "none") return emptyScene(opts.cam);
-  let built: { map: MapLike; overlay: OverlayLike };
+  let built: Built;
   try {
     built = factory(container, mode, opts.cam ?? DEFAULT_CAM);
   } catch (e) {
     console.warn("Carte 3D indisponible :", e);
     return emptyScene(opts.cam);
   }
-  const { map, overlay } = built;
-  const owners = new Map<string, Layer[]>();
+  const { map } = built;
   const camSubs: ((c: Camera) => void)[] = [];
-  let terrainOn = false;
+  const pending: (() => void)[] = [];
   let isLoaded = false;
-  let wantedTerrain: number | null = null; // relief demandé avant le chargement du style
+  let destroyed = false;
+  let exaggeration = mode === "3d" ? TERRAIN_OVERVIEW : 0;
+  const whenLoaded = (fn: () => void) => { if (isLoaded) fn(); else pending.push(fn); };
 
-  const applyTerrain = (ex: number) => {
-    const on = ex > 1;
-    if (on || terrainOn) map.setTerrain(on ? { source: "terrain", exaggeration: ex } : null);
-    terrainOn = on;
-  };
   const ready = new Promise<void>((resolve) => {
     map.once("load", () => {
       performance.mark("twin:first-frame"); // style chargé et première image de la carte rendue
       isLoaded = true;
-      if (mode === "3d") {
-        map.setProjection({ type: "globe" });
-        map.addSource("terrain", { type: "raster-dem", tiles: [TERRAIN_URL], encoding: "terrarium", tileSize: 256,
-                                   maxzoom: 14 });
-        if (wantedTerrain !== null) applyTerrain(wantedTerrain);
-      }
+      pending.splice(0).forEach((fn) => fn());
       resolve();
     });
+  });
+
+  // image satellite indisponible : plusieurs échecs et aucune tuile reçue
+  let imageryOk = 0;
+  let imageryErr = 0;
+  let failSubs: (() => void)[] = [];
+  map.on("sourcedata", (e: unknown) => {
+    const ev = e as { sourceId?: string; tile?: unknown };
+    if (ev.tile && ev.sourceId && IMAGERY_SOURCES.has(ev.sourceId)) imageryOk++;
+  });
+  map.on("error", (e: unknown) => {
+    const ev = e as { sourceId?: string };
+    if (!ev.sourceId || !IMAGERY_SOURCES.has(ev.sourceId)) return;
+    imageryErr++;
+    if (imageryErr >= 3 && imageryOk === 0 && failSubs.length) {
+      const subs = failSubs;
+      failSubs = [];
+      subs.forEach((fn) => fn());
+    }
   });
 
   const camera = (): Camera => {
@@ -151,19 +176,52 @@ export function createScene(container: HTMLElement, opts: { mode: SceneMode; cam
   map.on("moveend", () => camSubs.forEach((fn) => fn(camera())));
 
   return {
-    map, mode, ready, camera,
+    mode, ready, camera,
     loaded: () => isLoaded,
     destroy() {
+      destroyed = true;
       camSubs.length = 0;
-      try { overlay.finalize(); } finally { map.remove(); }
+      pending.length = 0;
+      map.remove();
     },
-    setLayers(owner, layers) {
-      owners.set(owner, layers);
-      overlay.setProps({ layers: [...owners.values()].flat() });
+    setSource(id, data) {
+      whenLoaded(() => {
+        const src = map.getSource(id) as { setData?(d: unknown): void } | undefined;
+        if (src?.setData) src.setData(data);
+        else map.addSource(id, { type: "geojson", data, tolerance: 0.2 });
+      });
     },
+    addLayers(specs, before = BEFORE_LABELS) {
+      whenLoaded(() => {
+        const at = map.getLayer(before) ? before : undefined;
+        for (const s of specs) if (!map.getLayer(s.id)) map.addLayer(s, at);
+      });
+    },
+    removeLayers(ids) {
+      whenLoaded(() => { for (const id of ids) if (map.getLayer(id)) map.removeLayer(id); });
+    },
+    setPaint(id, prop, value) {
+      whenLoaded(() => { if (map.getLayer(id)) map.setPaintProperty(id, prop, value); });
+    },
+    addImage(id, img, pixelRatio = 2) {
+      whenLoaded(() => { if (!map.hasImage(id)) map.addImage(id, img, { pixelRatio }); });
+    },
+    addMarker: (el, ll) => built.marker(el, ll),
+    project: (ll) => (destroyed ? null : map.project(ll)),
+    onLayer(ev, layer, fn) {
+      const h = fn as Handler;
+      map.on(ev, layer, h);
+      return () => { if (!destroyed) map.off(ev, layer, h); };
+    },
+    onMove(fn) {
+      map.on("move", fn);
+      return () => { if (!destroyed) map.off("move", fn); };
+    },
+    setCursor(c) { if (!destroyed) map.getCanvas().style.cursor = c; },
     flyTo(cam, o = {}) {
-      if (mode === "3d" && o.terrain !== undefined) {
-        if (isLoaded) applyTerrain(o.terrain); else wantedTerrain = o.terrain;
+      if (mode === "3d" && o.terrain !== undefined && o.terrain !== exaggeration) {
+        exaggeration = o.terrain;
+        whenLoaded(() => map.setTerrain({ source: "terrain", exaggeration: o.terrain! }));
       }
       const target: Record<string, unknown> = { duration: o.duration ?? 1500, essential: true };
       if (cam.lon !== undefined && cam.lat !== undefined) target.center = [cam.lon, cam.lat];
@@ -173,5 +231,6 @@ export function createScene(container: HTMLElement, opts: { mode: SceneMode; cam
       map.flyTo(target);
     },
     onCamera(fn) { camSubs.push(fn); },
+    onImageryFailure(fn) { failSubs.push(fn); },
   };
 }

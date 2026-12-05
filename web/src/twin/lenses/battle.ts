@@ -1,23 +1,21 @@
-/** Mode bataille : vol de caméra, front animé (fondu), localités clés, forces en présence, chronologie. */
-import type { Layer } from "@deck.gl/core";
-import { IconLayer, PolygonLayer, ScatterplotLayer, TextLayer } from "@deck.gl/layers";
+/** Mode bataille : vol de caméra, front en fondu, localités clés, unités en symboles, cartouche principal, tiroir. */
+import type { LayerSpecification } from "maplibre-gl";
 import { tempoLabel, type Battle, type BattlesFile, type Locality, type Status } from "../../battles/battles";
 import { loadJSON } from "../../data";
 import { declaredByLabel, escapeHtml, fmt, fmtDate } from "../../labels";
 import type { FiresFile } from "../../strikes/fires";
+import { FONT, FONT_BOLD, TERRAIN_BATTLE, TERRAIN_OVERVIEW } from "../basemap";
 import { frameAt, type BattleFrame, type BattleFrames } from "../frames";
-import type { SceneMode } from "../scene";
+import { areaKm2, BATTLE_STYLE, createFader, frontFeatures } from "../layers";
+import { shortName } from "../overlays";
+import { DEFAULT_CAM, type MarkerHandle } from "../scene";
 import type { Camera, TwinState } from "../state";
-import { layoutUnits, unitIcon, unitsAt, type ForcesFile, type Unit } from "../units";
-import { COLORS, toPolygons } from "./front";
+import { unitFeatures, unitIcon, unitsAt, type ForcesFile, type Unit } from "../units";
+import { SOURCE_FRONT, STATUS_COLOR, STATUS_FR } from "./front";
 import type { Lens, LensContext } from "./types";
 
 type Loc = Locality & { aliases?: string[] };
-const STATUS_FR: Record<Status, string> = { ukrainienne: "contrôle ukrainien", contestée: "contestée", occupée: "occupée" };
 const CLAIM = /взял|занял|освобод|захопил|звільн|captur|liberat|\btook\b/i;
-const FADE_MS = 300;
-/** Le relief MapLibre masquerait les couches posées à l'altitude 0 : on les dessine par-dessus. */
-const ON_TOP = { parameters: { depthCompare: "always" as const } };
 
 export function battleFrame(bf: BattleFrames | null, battleId: string, t: string): BattleFrame | null {
   if (!bf || bf.id !== battleId) return null;
@@ -64,35 +62,66 @@ export function claimsVsMap(b: Battle) {
   return out;
 }
 
-function frameLayers(f: BattleFrame | null, suffix: string, opacity: number, mode: SceneMode): Layer[] {
-  return [
-    new PolygonLayer({ id: `battle-occupied-${suffix}`, data: toPolygons(f?.occupied), getPolygon: (d: { polygon: number[][][] }) => d.polygon,
-      getFillColor: [170, 35, 28, mode === "3d" ? 140 : 170], getLineColor: [255, 107, 91, 230], lineWidthMinPixels: 1.5, opacity,
-      extruded: false, ...ON_TOP }),
-    new PolygonLayer({ id: `battle-contested-${suffix}`, data: toPolygons(f?.contested), getPolygon: (d: { polygon: number[][][] }) => d.polygon,
-      getFillColor: [150, 150, 150, 120], getLineColor: [220, 220, 220, 200], lineWidthMinPixels: 1, opacity, extruded: false, ...ON_TOP }),
-  ];
+/** Localité qui donne son nom à la bataille (à défaut la première). */
+export function mainLocality(b: Battle): Locality | null {
+  const first = b.name.split(/[–(-]/)[0].trim().toLowerCase();
+  return b.localities.find((l) => l.name.toLowerCase() === first) ?? b.localities[0] ?? null;
 }
 
-function localityLayers(b: Battle, t: string): Layer[] {
-  const data = b.localities.map((l) => ({ ...l, st: localityStatusAt(l, t) }));
-  const color = (s: Status | null): [number, number, number, number] => (s === "occupée" ? COLORS.ru : s === "contestée" ? COLORS.grey : s ? COLORS.ua : [90, 90, 90, 255]);
-  return [
-    new ScatterplotLayer({ id: "battle-localities", data, getPosition: (d: Loc) => [d.lon, d.lat], radiusUnits: "pixels", getRadius: 7,
-      getFillColor: (d: { st: Status | null }) => color(d.st), stroked: true, getLineColor: [255, 255, 255, 230], lineWidthMinPixels: 2,
-      updateTriggers: { getFillColor: t }, transitions: { getFillColor: 400 }, ...ON_TOP }),
-    new TextLayer({ id: "battle-localities-label", data, getPosition: (d: Loc) => [d.lon, d.lat], characterSet: "auto",
-      getText: (d: { name: string; st: Status | null }) => `${d.name}\n${d.st ? STATUS_FR[d.st] : "pas de donnée"}`,
-      getSize: 13, getPixelOffset: [0, -24], getColor: [240, 240, 240, 255], fontFamily: "system-ui, sans-serif",
-      outlineWidth: 3, outlineColor: [10, 12, 16, 230], fontSettings: { sdf: true }, updateTriggers: { getText: t }, ...ON_TOP }),
-  ];
+const MS_WEEK = 7 * 86_400_000;
+export interface BattleKpi { gained: number; lost: number; gained4w: number; lost4w: number }
+
+/** Surfaces gagnées (avancée russe) et perdues (reprise ukrainienne) dans la zone affichée, depuis `since` et sur 4 semaines. */
+export function battleKpi(bf: BattleFrames | null, since: string, t: string): BattleKpi {
+  const out = { gained: 0, lost: 0, gained4w: 0, lost4w: 0 };
+  const recent = new Date(Date.parse(`${t}T00:00:00Z`) - 4 * MS_WEEK).toISOString().slice(0, 10);
+  for (const f of bf?.frames ?? []) {
+    if (f.date <= since || f.date > t) continue;
+    const g = areaKm2(f.gained);
+    const l = areaKm2(f.lost);
+    out.gained += g; out.lost += l;
+    if (f.date > recent) { out.gained4w += g; out.lost4w += l; }
+  }
+  const r = (x: number) => Math.round(x * 10) / 10;
+  return { gained: r(out.gained), lost: r(out.lost), gained4w: r(out.gained4w), lost4w: r(out.lost4w) };
 }
 
-function unitLayer(units: Unit[], t: string, onPick: (u: Unit) => void): Layer {
-  return new IconLayer({ id: "battle-units", data: layoutUnits(unitsAt(units, t)), pickable: true,
-    getPosition: (d: { position: [number, number] }) => d.position, getIcon: (d: { unit: Unit }) => unitIcon(d.unit),
-    sizeUnits: "pixels", getSize: 40, updateTriggers: { getPosition: t }, ...ON_TOP,
-    onClick: (info: { object?: { unit: Unit } }) => { if (info.object) onPick(info.object.unit); } }) as unknown as Layer;
+export function localityFeatures(b: Battle, t: string): GeoJSON.FeatureCollection {
+  return { type: "FeatureCollection", features: b.localities.map((l) => {
+    const st = localityStatusAt(l, t);
+    return { type: "Feature", geometry: { type: "Point", coordinates: [l.lon, l.lat] },
+      properties: { name: l.name, status: st ? STATUS_FR[st] : "pas de donnée", color: st ? STATUS_COLOR[st] : "#8a8f96" } };
+  }) };
+}
+
+export const BATTLE_POINT_LAYERS: LayerSpecification[] = [
+  { id: "battle-loc-dot", type: "circle", source: "battle-loc",
+    paint: { "circle-radius": 6.5, "circle-color": ["get", "color"], "circle-stroke-color": "#fff", "circle-stroke-width": 2,
+             "circle-color-transition": { duration: 400, delay: 0 } } },
+  { id: "battle-loc-label", type: "symbol", source: "battle-loc",
+    layout: {
+      "text-field": ["format", ["get", "name"], { "text-font": ["literal", FONT_BOLD] }, "\n", {},
+                     ["get", "status"], { "font-scale": 0.78, "text-color": ["get", "color"] }],
+      "text-font": FONT, "text-size": 14, "text-anchor": "bottom", "text-offset": [0, -0.9], "text-padding": 3,
+      "text-max-width": 12,
+    },
+    paint: { "text-color": "#fff", "text-halo-color": "rgba(6,9,13,.92)", "text-halo-width": 1.6 } },
+  { id: "battle-units", type: "symbol", source: "battle-units",
+    layout: { "icon-image": ["get", "icon"], "icon-size": 0.72, "icon-allow-overlap": false, "icon-padding": 1,
+              "symbol-sort-key": ["match", ["get", "side"], "UA", 0, 1] } },
+];
+
+/** Rasterise un symbole SVG d'unité en ImageData (2x) pour `addImage` ; null sans canvas (tests). */
+async function rasterize(url: string): Promise<ImageData | null> {
+  const img = new Image();
+  img.src = url;
+  try { await img.decode(); } catch { return null; }
+  const c = document.createElement("canvas");
+  c.width = c.height = 96;
+  const g = c.getContext("2d");
+  if (!g) return null;
+  g.drawImage(img, 0, 0, 96, 96);
+  return g.getImageData(0, 0, 96, 96);
 }
 
 function areaSvg(b: Battle, t: string): string {
@@ -107,10 +136,10 @@ function areaSvg(b: Battle, t: string): string {
   const cur = ci >= 0 ? s[ci] : null;
   return `<svg class="tw-area" viewBox="0 0 100 60" preserveAspectRatio="none" role="img"
       aria-label="Surface occupée et contestée dans la zone, par semaine">
-      <path d="${path((x) => x.occupied_km2 + x.contested_km2)}" fill="rgba(160,160,160,.45)"/>
-      <path d="${path((x) => x.occupied_km2)}" fill="rgba(192,57,43,.75)"/>
+      <path d="${path((x) => x.occupied_km2 + x.contested_km2)}" fill="rgba(217,180,106,.45)"/>
+      <path d="${path((x) => x.occupied_km2)}" fill="rgba(232,67,47,.75)"/>
       ${ci >= 0 ? `<line x1="${X(ci)}" x2="${X(ci)}" y1="0" y2="60" stroke="#fff" stroke-width=".6" vector-effect="non-scaling-stroke"/>` : ""}</svg>
-    <p class="src">${cur ? `Semaine du ${fmtDate(cur.snapshot)} : <b class="ru">${fmt(cur.occupied_km2)} km² occupés</b>, ${fmt(cur.contested_km2)} km² contestés sur ${fmt(b.area_km2)} km²` : "Avant le début du suivi."} — DeepStateMap (indépendant).</p>`;
+    <p class="src">${cur ? `Semaine du ${fmtDate(cur.snapshot)} : <b class="ru">${fmt(cur.occupied_km2)} km² occupés</b>, ${fmt(cur.contested_km2)} km² contestés sur ${fmt(b.area_km2)} km²` : "Avant le début du suivi."} — ${SOURCE_FRONT}.</p>`;
 }
 
 function unitCard(u: Unit): string {
@@ -125,6 +154,12 @@ function unitCard(u: Unit): string {
     <p class="src"><a href="${escapeHtml(u.source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(u.source.name)}</a></p></div>`;
 }
 
+export function unitTip(u: Unit): string {
+  return `<b class="${u.side === "UA" ? "ua" : "ru"}">${u.side === "UA" ? "Ukraine" : "Russie"}</b> · ${escapeHtml(u.unit)}<br/>
+    <span class="muted">${escapeHtml(u.anchor_label)} · confiance ${escapeHtml(u.confidence)}</span><br/>
+    <span class="muted">Déclaré ${declaredByLabel(u.declared_by)} — ${escapeHtml(u.source.name)}</span>`;
+}
+
 function sourcingNote(units: Unit[]): string {
   const ru = units.filter((u) => u.side === "RU");
   const byUa = ru.filter((u) => u.declared_by === "UA").length;
@@ -132,19 +167,53 @@ function sourcingNote(units: Unit[]): string {
   return `Positions indicatives par secteur, pas de positions précises. Unités russes : ${byUa} de sources ukrainiennes, ${byRu} de sources russes.`;
 }
 
-function panelHtml(b: Battle, s: TwinState, units: Unit[], fires: FiresFile | null, picked: Unit | null): string {
+const signed = (n: number, cls: string) => `<b class="${cls}">${n > 0 ? "+" : ""}${fmt(n)} km²</b>`;
+
+/** Cartouche principal, ancré à la ville : statut, km² gagnés/perdus depuis le début du suivi et sur 4 semaines. */
+export function kpiCartouche(b: Battle, t: string, k: BattleKpi): string {
+  const main = mainLocality(b);
+  const st = main ? localityStatusAt(main, t) : null;
+  return `<div class="tw-kpi-card">
+    <header><b>${escapeHtml(shortName(b.name))}</b>${main ? `<span class="st" style="--c:${st ? STATUS_COLOR[st] : "#8a8f96"}">${escapeHtml(main.name)} : ${st ? STATUS_FR[st] : "pas de donnée"}</span>` : ""}</header>
+    <table><thead><tr><th></th><th>Avancée russe</th><th>Reprise ukr.</th></tr></thead><tbody>
+      <tr><th>Depuis le ${fmtDate(b.since)}</th><td>${signed(k.gained, "ru")}</td><td>${signed(k.lost, "ua")}</td></tr>
+      <tr><th>4 dernières semaines</th><td>${signed(k.gained4w, "ru")}</td><td>${signed(k.lost4w, "ua")}</td></tr></tbody></table>
+    <small>Zone de ${fmt(2 * b.radius_km)} km autour du centre · calcul de l'Observatoire sur ${SOURCE_FRONT}</small></div>`;
+}
+
+function kpisHtml(b: Battle, t: string): string {
+  const cur = [...b.series].reverse().find((x) => x.snapshot <= t);
+  const by = `<small>DeepStateMap</small>`;
+  return `
+    <div class="kpi"><b class="ru">${cur ? `${fmt(cur.occupied_km2)} km²` : "—"}</b><span>occupés dans la zone</span>${by}</div>
+    <div class="kpi"><b>${cur ? `${fmt(cur.contested_km2)} km²` : "—"}</b><span>contestés</span>${by}</div>
+    <div class="kpi"><b class="${(b.tempo_4w ?? 0) > 0 ? "ru" : (b.tempo_4w ?? 0) < 0 ? "ua" : ""}">${escapeHtml(tempoLabel(b.tempo_4w).replace(/ \(.*\)$/, ""))}</b><span>rythme, 4 semaines</span>${by}</div>`;
+}
+
+function legendHtml(frameDate: string | null): string {
+  return `<ul>
+    <li><i class="lg-front"></i>Ligne de front (contact)</li>
+    <li><i class="lg-occ"></i>Sous contrôle russe</li>
+    <li><i class="lg-cont"></i>Zone contestée</li>
+    <li><i class="lg-gain"></i>Avancée russe de la semaine</li>
+    <li><i class="lg-lost"></i>Reprise ukrainienne de la semaine</li>
+    <li><i class="lg-unit ua"></i>Unité ukrainienne <i class="lg-unit ru"></i>russe (position indicative)</li></ul>
+    <p>${frameDate ? `Carte du front au ${fmtDate(frameDate)} · ${SOURCE_FRONT}` : "Pas d'image du front à cette date pour cette zone."}</p>`;
+}
+
+function drawerHtml(b: Battle, s: TwinState, units: Unit[], fires: FiresFile | null, picked: Unit | null): string {
   const here = unitsAt(units, s.t);
   const chrono = chronology(b, fires, s.t).slice(0, 25);
   const claims = claimsVsMap(b);
   const side = (k: "UA" | "RU") => here.filter((u) => u.side === k).map((u) =>
-    `<li><button type="button" data-unit="${escapeHtml(u.unit)}">${escapeHtml(u.unit)}</button> <span class="muted">${escapeHtml(u.confidence)}</span></li>`).join("");
+    `<li><button type="button" data-unit="${escapeHtml(u.unit)}">${escapeHtml(u.unit)}</button> <span class="muted">${escapeHtml(u.confidence)} · ${declaredByLabel(u.declared_by)}</span></li>`).join("");
   return `
-    <button type="button" class="tw-back" data-exit>← Théâtre</button>
+    <button type="button" class="tw-back" data-exit>← Vue d'ensemble</button>
     <h2>${escapeHtml(b.name)} <span class="muted">· ${fmtDate(s.t)}</span></h2>
     <p class="src">${escapeHtml(b.summary)} Suivie depuis le ${fmtDate(b.since)}.</p>
     ${picked ? unitCard(picked) : ""}
     <h3>Contrôle de la zone</h3>${areaSvg(b, s.t)}
-    <p>Rythme (4 semaines) : <b>${escapeHtml(tempoLabel(b.tempo_4w))}</b></p>
+    <p>Rythme (4 semaines) : <b>${escapeHtml(tempoLabel(b.tempo_4w))}</b> <span class="muted">· DeepStateMap</span></p>
     <h3>Forces en présence à cette date</h3>
     <p class="src">${escapeHtml(sourcingNote(units))}</p>
     <div class="tw-forces"><div><b class="ua">Ukraine</b><ul>${side("UA") || "<li class='muted'>aucune saisie</li>"}</ul></div>
@@ -160,6 +229,11 @@ function panelHtml(b: Battle, s: TwinState, units: Unit[], fires: FiresFile | nu
       <span class="muted">${declaredByLabel(e.declared_by)}</span></li>`).join("")}</ol>` : `<p class="src">Rien avant cette date.</p>`}`;
 }
 
+/** Caméra d'une bataille : inclinée, cadrée sur la zone (le relief se lit en oblique). */
+export function battleCamera(b: Pick<Battle, "center" | "radius_km">): Camera {
+  return { lon: b.center[0], lat: b.center[1] - 0.09, zoom: 10.35 - Math.log2(b.radius_km / 16), pitch: 58, bearing: -12 };
+}
+
 export function createBattleLens(): Lens {
   let ctx: LensContext | null = null;
   let battles: BattlesFile | null = null;
@@ -167,84 +241,118 @@ export function createBattleLens(): Lens {
   let fires: FiresFile | null = null;
   let bf: BattleFrames | null = null;
   let current: string | null = null;
-  let shown: BattleFrame | null = null;
+  let shown: string | null | undefined;
   let picked: Unit | null = null;
   let before: Camera | null = null;
-  let fadeRaf = 0;
   let token = 0;
+  let fader: ReturnType<typeof createFader> | null = null;
+  let kpiMarker: MarkerHandle | null = null;
+  let kpiEl: HTMLElement | null = null;
+  const offs: (() => void)[] = [];
+  const icons = new Set<string>();
 
   const units = () => (current && forces?.battles[current]) || [];
   const battle = () => battles?.battles.find((b) => b.id === current) ?? null;
 
-  const draw = (frameNow: BattleFrame | null, prev: BattleFrame | null, k: number) => {
+  const ensureIcons = async (us: Unit[]) => {
+    for (const u of us) {
+      const ic = unitIcon(u);
+      if (icons.has(ic.id)) continue;
+      icons.add(ic.id);
+      const data = await rasterize(ic.url);
+      if (data && ctx) ctx.scene.addImage(ic.id, data, 2);
+    }
+  };
+  const drawPoints = (b: Battle, t: string) => {
+    if (!ctx) return;
+    const us = units();
+    void ensureIcons(us).then(() => {
+      if (!ctx || current !== b.id) return;
+      ctx.scene.setSource("battle-units", unitFeatures(us, ctx.store.get().t));
+      ctx.scene.addLayers(BATTLE_POINT_LAYERS.slice(2));
+    });
+    ctx.scene.setSource("battle-loc", localityFeatures(b, t));
+    ctx.scene.addLayers(BATTLE_POINT_LAYERS.slice(0, 2));
+  };
+  const renderUi = () => {
     const b = battle();
     if (!ctx || !b) return;
     const s = ctx.store.get();
-    ctx.scene.setLayers("battle", [
-      ...(prev && k < 1 ? frameLayers(prev, "prev", 1 - k, ctx.scene.mode) : []),
-      ...frameLayers(frameNow, "cur", prev ? k : 1, ctx.scene.mode),
-      ...localityLayers(b, s.t),
-      unitLayer(units(), s.t, (u) => { picked = u; renderPanel(); }),
-    ]);
-  };
-  const renderPanel = () => {
-    const b = battle();
-    if (ctx && b) ctx.panel.innerHTML = panelHtml(b, ctx.store.get(), units(), fires, picked);
+    ctx.ui.setTitle(shortName(b.name), true);
+    ctx.ui.setKpis(kpisHtml(b, s.t));
+    const f = battleFrame(bf, b.id, s.t);
+    ctx.ui.setLegend(legendHtml(f?.date ?? null));
+    ctx.ui.drawer.innerHTML = drawerHtml(b, s, units(), fires, picked);
+    const main = mainLocality(b);
+    if (!kpiEl) {
+      kpiEl = document.createElement("div");
+      kpiEl.className = "tw-kpi";
+      kpiMarker = ctx.scene.addMarker(kpiEl, main ? [main.lon, main.lat] : b.center);
+    }
+    kpiEl.innerHTML = kpiCartouche(b, s.t, battleKpi(bf, b.since, s.t));
   };
   const show = (t: string) => {
-    const next = battleFrame(bf, current ?? "", t);
-    const prev = shown;
-    shown = next;
-    cancelAnimationFrame(fadeRaf);
-    if (!prev || !next || prev.date === next.date) { draw(next, null, 1); return; }
-    const t0 = performance.now();
-    const step = (now: number) => {
-      const k = Math.min(1, (now - t0) / FADE_MS);
-      draw(next, prev, k);
-      if (k < 1) fadeRaf = requestAnimationFrame(step);
-    };
-    fadeRaf = requestAnimationFrame(step);
+    if (!ctx || !fader) return;
+    const f = battleFrame(bf, current ?? "", t);
+    if ((f?.date ?? null) === shown) return;
+    shown = f?.date ?? null;
+    fader.show(frontFeatures(f));
+  };
+  const clearMap = () => {
+    fader?.clear();
+    shown = undefined;
+    ctx?.scene.removeLayers(BATTLE_POINT_LAYERS.map((l) => l.id));
+    kpiMarker?.remove();
+    kpiMarker = null; kpiEl = null;
+    ctx?.ui.tip(null);
   };
   const enter = async (id: string) => {
     if (!ctx) return;
     const my = ++token;
     if (!current) before = ctx.scene.camera();
+    if (current && current !== id) clearMap();
     current = id;
     picked = null;
-    shown = null;
     const b = battle();
     if (!b) return;
     const s = ctx.store.get();
     if (s.t < b.since) ctx.store.set({ t: b.since }, { replace: true });
-    ctx.scene.flyTo({ lon: b.center[0], lat: b.center[1] - 0.06, zoom: 10.6 - Math.log2(b.radius_km / 16), pitch: 60, bearing: -15 },
-                    { terrain: 1.6, duration: 2500 });
+    ctx.scene.flyTo(battleCamera(b), { terrain: TERRAIN_BATTLE, duration: 2600 });
     bf = null;
-    renderPanel();
-    draw(null, null, 1);
+    drawPoints(b, ctx.store.get().t);
+    renderUi();
     const loaded = await ctx.frames.battle(id);
-    if (my !== token || current !== id) return; // une autre bataille a été choisie entre-temps
+    if (my !== token || current !== id || !ctx) return; // une autre bataille a été choisie entre-temps
     bf = loaded;
     show(ctx.store.get().t);
+    renderUi();
   };
   const exit = () => {
     if (!ctx) return;
     token++;
-    cancelAnimationFrame(fadeRaf);
-    current = null; bf = null; shown = null; picked = null;
-    ctx.scene.setLayers("battle", []);
-    ctx.scene.flyTo({ ...(before ?? { lon: 34.0, lat: 48.3, zoom: 5.3, bearing: 0 }), pitch: 0 }, { terrain: 1, duration: 1800 });
+    current = null; bf = null; picked = null;
+    clearMap();
+    const back = before ?? DEFAULT_CAM;
+    ctx.scene.flyTo({ ...back, pitch: Math.min(back.pitch, 45) }, { terrain: TERRAIN_OVERVIEW, duration: 2000 });
+  };
+  const pick = (u: Unit | null) => {
+    picked = u;
+    renderUi();
+    if (u) ctx?.ui.openDrawer(true);
   };
   const onClick = (e: Event) => {
     const el = e.target as HTMLElement;
     if (!ctx || !current) return;
     if (el.closest("[data-exit]")) ctx.store.set({ battle: null });
-    else if (el.closest("[data-close-unit]")) { picked = null; renderPanel(); }
+    else if (el.closest("[data-close-unit]")) pick(null);
     else {
       const u = el.closest<HTMLElement>("[data-unit]");
-      if (u) { picked = units().find((x) => x.unit === u.dataset.unit) ?? null; renderPanel(); }
+      if (u) pick(units().find((x) => x.unit === u.dataset.unit) ?? null);
     }
   };
-  const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && ctx && current) ctx.store.set({ battle: null }); };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && ctx && current && !document.querySelector(".twin.drawer-open")) ctx.store.set({ battle: null });
+  };
 
   return {
     id: "bataille",
@@ -256,8 +364,21 @@ export function createBattleLens(): Lens {
         loadJSON<ForcesFile>("battles/forces.json").catch(() => null),
         loadJSON<FiresFile>("firms/fires.json").catch(() => null),
       ]);
-      c.panel.addEventListener("click", onClick);
+      fader = createFader(c.scene, "battle", BATTLE_STYLE);
+      c.ui.drawer.addEventListener("click", onClick);
       window.addEventListener("keydown", onKey);
+      const unitAt = (e: { features?: { properties: Record<string, unknown> }[] }) =>
+        units().find((u) => u.unit === e.features?.[0]?.properties.unit) ?? null;
+      offs.push(
+        c.scene.onLayer("mousemove", "battle-units", (e) => {
+          const u = unitAt(e);
+          c.scene.setCursor(u ? "pointer" : "");
+          const p = e.lngLat ? c.scene.project([e.lngLat.lng, e.lngLat.lat]) : null;
+          c.ui.tip(u ? unitTip(u) : null, p ?? undefined);
+        }),
+        c.scene.onLayer("mouseleave", "battle-units", () => { c.scene.setCursor(""); c.ui.tip(null); }),
+        c.scene.onLayer("click", "battle-units", (e) => pick(unitAt(e))),
+      );
       const s = c.store.get();
       if (s.battle) await enter(s.battle);
     },
@@ -266,11 +387,21 @@ export function createBattleLens(): Lens {
         if (s.battle) await enter(s.battle); else exit();
         return;
       }
-      if (current && s.t !== prev.t) { show(s.t); renderPanel(); }
+      if (current && s.t !== prev.t) {
+        show(s.t);
+        const b = battle();
+        if (b && ctx) {
+          ctx.scene.setSource("battle-loc", localityFeatures(b, s.t));
+          ctx.scene.setSource("battle-units", unitFeatures(units(), s.t));
+          void ensureIcons(units());
+        }
+        renderUi();
+      }
     },
     deactivate() {
       exit();
-      ctx?.panel.removeEventListener("click", onClick);
+      offs.splice(0).forEach((f) => f());
+      ctx?.ui.drawer.removeEventListener("click", onClick);
       window.removeEventListener("keydown", onKey);
       ctx = null;
     },

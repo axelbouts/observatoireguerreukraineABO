@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layoutUnits, unitIcon, unitsAt, type Unit } from "./units";
+import { layoutUnits, unitFeatures, unitIcon, unitsAt, type Unit } from "./units";
 
 const u = (unit: string, over: Partial<Unit> = {}): Unit => ({
   side: "UA", unit, kind: "mécanisé", echelon: "brigade", anchor: [37.7, 48.55], anchor_label: "x",
@@ -49,5 +49,15 @@ describe("unitIcon", () => {
     expect(unitIcon(u("a")).id).toBe(unitIcon(u("b")).id);
     expect(unitIcon(u("a")).id).not.toBe(unitIcon(u("a", { side: "RU" })).id);
     expect(unitIcon(u("a")).width).toBe(48);
+  });
+});
+
+describe("unitFeatures", () => {
+  it("un point par unité présente, icône et nom en propriétés", () => {
+    const fc = unitFeatures([u("a"), u("b", { side: "RU" }), u("future", { start: "2027-01-01" })], "2026-07-01");
+    expect(fc.features.map((f) => f.properties!.unit)).toEqual(["a", "b"]);
+    expect(fc.features[1].properties!.icon).toBe(unitIcon(u("b", { side: "RU" })).id);
+    const [p, q] = fc.features.map((f) => (f.geometry as GeoJSON.Point).coordinates as [number, number]);
+    expect(km(p, q)).toBeGreaterThan(4); // anneau de 2,4 km : symboles séparés à l'écran
   });
 });
