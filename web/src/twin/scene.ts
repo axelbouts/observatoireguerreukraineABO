@@ -8,7 +8,8 @@ import type { Camera } from "./state";
 
 maplibregl.setWorkerUrl(workerUrl);
 
-export type SceneMode = "3d" | "2d";
+/** "none" : pas de carte (WebGL2 absent ou création impossible) — panneau et frise restent utilisables. */
+export type SceneMode = "3d" | "2d" | "none";
 export const STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
 export const TERRAIN_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 export const DEFAULT_CAM: Camera = { lon: 34.0, lat: 48.3, zoom: 5.3, pitch: 0, bearing: 0 };
@@ -29,13 +30,17 @@ export function shimTransform(map: maplibregl.Map): void {
   });
 }
 
+/** MapLibre 6 et deck.gl 9 exigent WebGL2, même en projection plane : sans lui, pas de carte du tout. */
 export function sceneMode(gl2: boolean, forced?: string | null): SceneMode {
-  return !gl2 || forced === "2d" ? "2d" : "3d";
+  if (!gl2) return "none";
+  return forced === "2d" ? "2d" : "3d";
 }
 
 export function hasWebGL2(): boolean {
   try {
-    return !!document.createElement("canvas").getContext("webgl2");
+    const gl = document.createElement("canvas").getContext("webgl2");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext(); // ne pas garder un contexte de plus
+    return !!gl;
   } catch {
     return false;
   }
@@ -54,8 +59,9 @@ export interface MapLike {
   getZoom(): number; getPitch(): number; getBearing(): number;
   addControl(c: unknown, pos?: string): unknown;
   isStyleLoaded(): boolean | void;
+  remove(): void;
 }
-export interface OverlayLike { setProps(p: { layers: Layer[] }): void }
+export interface OverlayLike { setProps(p: { layers: Layer[] }): void; finalize(): void }
 
 export interface Scene {
   map: MapLike;
@@ -64,7 +70,19 @@ export interface Scene {
   flyTo(cam: Partial<Camera>, opts?: { duration?: number; terrain?: number }): void;
   camera(): Camera;
   onCamera(fn: (c: Camera) => void): void;
+  /** Résolue au chargement du style ; ne l'est jamais si le fond de carte est inaccessible : ne pas l'attendre. */
   ready: Promise<void>;
+  loaded(): boolean;
+  destroy(): void;
+}
+
+/** Scène sans carte : mêmes méthodes, sans effet. */
+function emptyScene(cam: Camera | null): Scene {
+  const c = cam ?? DEFAULT_CAM;
+  return {
+    map: null as unknown as MapLike, mode: "none", ready: Promise.resolve(), loaded: () => false,
+    camera: () => c, setLayers() {}, flyTo() {}, onCamera() {}, destroy() {},
+  };
 }
 
 export interface SceneFactory { (container: HTMLElement, mode: SceneMode, cam: Camera): { map: MapLike; overlay: OverlayLike } }
@@ -92,18 +110,35 @@ const defaultFactory: SceneFactory = (container, mode, cam) => {
 export function createScene(container: HTMLElement, opts: { mode: SceneMode; cam: Camera | null },
                             factory: SceneFactory = defaultFactory): Scene {
   const { mode } = opts;
-  const { map, overlay } = factory(container, mode, opts.cam ?? DEFAULT_CAM);
+  if (mode === "none") return emptyScene(opts.cam);
+  let built: { map: MapLike; overlay: OverlayLike };
+  try {
+    built = factory(container, mode, opts.cam ?? DEFAULT_CAM);
+  } catch (e) {
+    console.warn("Carte 3D indisponible :", e);
+    return emptyScene(opts.cam);
+  }
+  const { map, overlay } = built;
   const owners = new Map<string, Layer[]>();
   const camSubs: ((c: Camera) => void)[] = [];
   let terrainOn = false;
+  let isLoaded = false;
+  let wantedTerrain: number | null = null; // relief demandé avant le chargement du style
 
+  const applyTerrain = (ex: number) => {
+    const on = ex > 1;
+    if (on || terrainOn) map.setTerrain(on ? { source: "terrain", exaggeration: ex } : null);
+    terrainOn = on;
+  };
   const ready = new Promise<void>((resolve) => {
     map.once("load", () => {
       performance.mark("twin:first-frame"); // style chargé et première image de la carte rendue
+      isLoaded = true;
       if (mode === "3d") {
         map.setProjection({ type: "globe" });
         map.addSource("terrain", { type: "raster-dem", tiles: [TERRAIN_URL], encoding: "terrarium", tileSize: 256,
                                    maxzoom: 14 });
+        if (wantedTerrain !== null) applyTerrain(wantedTerrain);
       }
       resolve();
     });
@@ -117,15 +152,18 @@ export function createScene(container: HTMLElement, opts: { mode: SceneMode; cam
 
   return {
     map, mode, ready, camera,
+    loaded: () => isLoaded,
+    destroy() {
+      camSubs.length = 0;
+      try { overlay.finalize(); } finally { map.remove(); }
+    },
     setLayers(owner, layers) {
       owners.set(owner, layers);
       overlay.setProps({ layers: [...owners.values()].flat() });
     },
     flyTo(cam, o = {}) {
       if (mode === "3d" && o.terrain !== undefined) {
-        const on = o.terrain > 1;
-        if (on || terrainOn) map.setTerrain(on ? { source: "terrain", exaggeration: o.terrain } : null);
-        terrainOn = on;
+        if (isLoaded) applyTerrain(o.terrain); else wantedTerrain = o.terrain;
       }
       const target: Record<string, unknown> = { duration: o.duration ?? 1500, essential: true };
       if (cam.lon !== undefined && cam.lat !== undefined) target.center = [cam.lon, cam.lat];

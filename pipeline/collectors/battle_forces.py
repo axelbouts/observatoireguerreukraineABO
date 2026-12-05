@@ -153,12 +153,18 @@ class BattleForcesCollector:
         items = json.loads(feed_path.read_text(encoding="utf-8")).get("items", []) if feed_path.exists() else []
         d30 = (datetime.combine(ctx.today, datetime.min.time(), UTC) - timedelta(days=30)).isoformat()
         out: dict[str, list[dict[str, Any]]] = {b["id"]: [] for b in battles}
-        seen: dict[str, set] = {b["id"]: set() for b in battles}
-        for u in manual + osint_units(items, battles, d30):  # la saisie passe d'abord : elle l'emporte
-            k = unit_key(u)
-            if k in seen[u["battle"]]:
-                continue
-            seen[u["battle"]].add(k)
+        manual_keys = {(u["battle"], unit_key(u)) for u in manual}
+        merged: dict[tuple, dict[str, Any]] = {}
+        for u in osint_units(items, battles, d30):  # du plus récent au plus ancien
+            k = (u["battle"], unit_key(u))
+            if k in manual_keys:
+                continue  # la saisie l'emporte
+            if k in merged:  # plusieurs mentions : période = première → dernière mention, source = la plus récente
+                m = merged[k]
+                m["start"], m["end"] = min(m["start"], u["start"]), max(m["end"], u["end"])
+            else:
+                merged[k] = u
+        for u in manual + list(merged.values()):
             out[u["battle"]].append({k2: v for k2, v in u.items() if k2 != "battle"})
         self.data_date = ctx.today.isoformat()
         path = ctx.data_dir / "battles" / "forces.json"

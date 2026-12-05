@@ -42,18 +42,27 @@ async function startClassic(root: HTMLElement, meta: Meta | null): Promise<void>
 export async function start(root: HTMLElement): Promise<void> {
   const meta = await loadJSON<Meta>("meta.json");
   let twin: { destroy(): void } | null = null;
+  let twinStarting = false;
   let classicHash: string | null = null;
+  let generation = 0; // chaque changement de forme d'adresse annule le rendu précédent encore en cours
   const render = async () => {
     const wantTwin = isTwinHash(location.hash) && meta !== null;
-    if (wantTwin && twin) return; // navigation interne à la scène (popstate)
+    if (wantTwin && (twin || twinStarting)) return; // navigation interne à la scène (popstate)
     if (!wantTwin && classicHash === location.hash) return;
+    const gen = ++generation;
     twin?.destroy();
     twin = null;
+    twinStarting = false;
     classicHash = null;
     document.body.classList.toggle("twin-mode", wantTwin);
     if (wantTwin) {
+      twinStarting = true;
       const { startTwin } = await import("./twin/entry");
-      twin = await startTwin(root, meta!);
+      if (gen !== generation) return;
+      const t = await startTwin(root, meta!, { isCurrent: () => gen === generation });
+      if (gen !== generation) { t.destroy(); return; }
+      twin = t;
+      twinStarting = false;
     } else {
       classicHash = location.hash;
       await startClassic(root, meta);

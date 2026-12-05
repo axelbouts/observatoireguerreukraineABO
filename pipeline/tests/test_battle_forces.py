@@ -86,3 +86,12 @@ def test_manual_wins_over_osint_duplicate(tmp_path):
 def test_forces_json_matches_schema(tmp_path):
     setup(tmp_path, [entry()], [item("28 ОМБр під Костянтинівкою")])
     assert validate_files(tmp_path, ["battles/forces.json"]) == []
+
+
+def test_osint_mentions_of_same_unit_merged_into_period(tmp_path):
+    out = setup(tmp_path, [], [item("28 ОМБр під Костянтинівкою", d="2026-12-03T10:00:00+00:00"),
+                               item("28 ОМБр біля Костянтинівки", d="2026-11-20T10:00:00+00:00"),
+                               item("28 ОМБр, Костянтинівка", d="2026-11-25T10:00:00+00:00")])
+    [u] = out["battles"]["kostiantynivka"]
+    assert (u["start"], u["end"]) == ("2026-11-20", "2026-12-03")
+    assert u["source"]["url"] == "https://t.me/x/1"

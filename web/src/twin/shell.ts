@@ -35,7 +35,19 @@ function lensBar(active: LensId): string {
 
 export interface Twin { destroy(): void }
 
-export async function startTwin(root: HTMLElement, meta: Meta, extraLenses: (() => Lens)[] = []): Promise<Twin> {
+const NOOP: Twin = { destroy() {} };
+const MODE_NOTICE: Record<string, string> = {
+  "2d": "Mode 2D",
+  none: "Carte indisponible sur cet appareil (WebGL2 requis) : panneau et frise restent utilisables.",
+};
+const BASEMAP_TIMEOUT_MS = 10_000;
+
+/**
+ * `isCurrent` : faux dès que l'utilisateur a quitté la scène (vue classique) pendant le chargement ;
+ * on s'arrête alors sans toucher à l'adresse ni au DOM.
+ */
+export async function startTwin(root: HTMLElement, meta: Meta, opts: { isCurrent?: () => boolean; extraLenses?: (() => Lens)[] } = {}): Promise<Twin> {
+  const isCurrent = opts.isCurrent ?? (() => true);
   root.innerHTML = `
     <div class="twin">
       <header class="tw-top">
@@ -63,16 +75,24 @@ export async function startTwin(root: HTMLElement, meta: Meta, extraLenses: (() 
     loadJSON<StrikesFile>("strikes/daily.json").catch(() => null),
     loadJSON<LocalitiesFile>("front/localities.json").catch(() => null),
   ]);
+  if (!isCurrent()) return NOOP;
   const dates = idx?.dates ?? [];
-  const maxT = dates.at(-1) ?? meta.generated_at.slice(0, 10);
+  // la frise va jusqu'au jour de la collecte (dernière image du front reprise au-delà)
+  const today = meta.generated_at.slice(0, 10);
+  const maxT = dates.length && dates[dates.length - 1] > today ? dates[dates.length - 1] : today;
   const hctx = { minT: MIN_T, maxT, battles: (battles?.battles ?? []).map((b) => b.id) };
   const initial = parseHash(location.hash, hctx);
   const store = createStore(initial);
   history.replaceState(null, "", `${location.pathname}${location.search}${toHash(initial)}`);
 
   const mode = sceneMode(hasWebGL2(), new URLSearchParams(location.search).get("mode"));
-  root.querySelector<HTMLElement>(".tw-mode")!.hidden = mode !== "2d";
   const scene = createScene(root.querySelector<HTMLElement>("#tw-map")!, { mode, cam: initial.cam });
+  const notice = root.querySelector<HTMLElement>(".tw-mode")!;
+  const say = (text: string) => { notice.textContent = text; notice.hidden = !text; };
+  say(MODE_NOTICE[scene.mode] ?? "");
+  const basemapTimer = scene.mode === "none" ? 0 : window.setTimeout(() => {
+    if (!scene.loaded()) say("Fond de carte indisponible pour l'instant : couches et panneau restent affichés.");
+  }, BASEMAP_TIMEOUT_MS);
   scene.onCamera((cam) => store.set({ cam }, { replace: true }));
 
   const panel = root.querySelector<HTMLElement>(".tw-panel-body")!;
@@ -91,10 +111,19 @@ export async function startTwin(root: HTMLElement, meta: Meta, extraLenses: (() 
     density: density(strikes?.days ?? null, loc, MIN_T, maxT, 160),
   });
 
-  await scene.ready;
+  // pas d'attente du fond de carte : le panneau et la frise n'en dépendent pas
   const ctx: LensContext = { scene, store, frames, panel, meta };
-  const lenses: Lens[] = [createFrontLens(), createBattleLens(), ...extraLenses.map((f) => f())];
-  for (const l of lenses) await l.activate(ctx);
+  const lenses: Lens[] = [createFrontLens(), createBattleLens(), ...(opts.extraLenses ?? []).map((f) => f())];
+  const teardown = () => {
+    window.clearTimeout(basemapTimer);
+    timeline.destroy();
+    lenses.forEach((l) => l.deactivate());
+    scene.destroy();
+  };
+  for (const l of lenses) {
+    await l.activate(ctx);
+    if (!isCurrent()) { teardown(); return NOOP; }
+  }
   const off = store.subscribe((s: TwinState, prev: TwinState) => {
     if (s.lens !== prev.lens) nav.innerHTML = lensBar(s.lens);
     lenses.forEach((l) => void l.update(s, prev));
@@ -104,9 +133,8 @@ export async function startTwin(root: HTMLElement, meta: Meta, extraLenses: (() 
   return {
     destroy() {
       off();
-      timeline.destroy();
-      lenses.forEach((l) => l.deactivate());
       window.removeEventListener("popstate", onPop);
+      teardown();
     },
   };
 }

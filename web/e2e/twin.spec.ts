@@ -20,7 +20,7 @@ test("la scène est l'accueil, lentille Front active", async ({ page }) => {
   await expect(page.locator(".tw-scene canvas").first()).toBeVisible();
   await expect(page.locator(".tw-lenses a.active")).toHaveText("Front");
   await expect(page.locator(".tw-panel-body h2")).toContainText("Front");
-  await expect(page).toHaveURL(/#lens=front&t=2026-12-04/);
+  await expect(page).toHaveURL(/#lens=front&t=2026-12-05/);
   expect(errors).toEqual([]);
 });
 
@@ -67,7 +67,7 @@ test("une URL invalide retombe sur les valeurs par défaut sans erreur", async (
   await page.goto("/#lens=zzz&t=abc&battle=nope&cam=1,2");
   await ready(page);
   await expect(page.locator(".tw-panel-body h2")).toContainText("Front");
-  await expect(page).toHaveURL(/#lens=front&t=2026-12-04/);
+  await expect(page).toHaveURL(/#lens=front&t=2026-12-05/);
   expect(page.url()).not.toContain("battle=");
   expect(errors).toEqual([]);
 });
@@ -106,6 +106,8 @@ test("@budget données réelles : poids par lentille et première image", async 
   await page.goto("/");
   await ready(page);
   const front = bytes;
+  // le panneau n'attend plus la carte : on attend la marque de première image elle-même
+  await page.waitForFunction(() => performance.getEntriesByName("twin:first-frame").length > 0, null, { timeout: 15_000 });
   const firstFrame = await page.evaluate(() => performance.getEntriesByName("twin:first-frame")[0]?.startTime ?? null);
   await page.locator("[data-battle=kostiantynivka]").click();
   await expect(page.locator(".tw-panel-body h2")).toContainText("Kostiantynivka");
@@ -116,4 +118,45 @@ test("@budget données réelles : poids par lentille et première image", async 
   expect(battle).toBeLessThan(1024 * 1024);
   expect(firstFrame).not.toBeNull();
   expect(firstFrame!).toBeLessThan(6000);
+});
+
+test("sans WebGL2 : panneau et frise utilisables, message clair, aucune erreur", async ({ page }) => {
+  const errors = watch(page);
+  await page.addInitScript(() => {
+    const orig = HTMLCanvasElement.prototype.getContext;
+    // @ts-expect-error simulation d'un appareil sans WebGL2
+    HTMLCanvasElement.prototype.getContext = function (type: string, ...a: unknown[]) {
+      return type === "webgl2" ? null : orig.call(this, type as "2d", ...(a as []));
+    };
+  });
+  await page.goto("/");
+  await ready(page);
+  await expect(page.locator(".tw-mode")).toContainText("WebGL2");
+  await page.locator("[data-battle=kostiantynivka]").click();
+  await expect(page.locator(".tw-panel-body h2")).toContainText("Kostiantynivka");
+  expect(errors).toEqual([]);
+});
+
+test("fond de carte inaccessible : le panneau s'affiche quand même", async ({ page }) => {
+  const errors = watch(page);
+  await page.route("https://tiles.openfreemap.org/**", (r) => r.abort());
+  await page.goto("/");
+  await ready(page);
+  await expect(page.locator(".tw-mode")).toContainText("Fond de carte indisponible", { timeout: 15_000 });
+  expect(errors).toEqual([]);
+});
+
+test("quitter la scène pendant son chargement ne réécrit pas l'adresse", async ({ page }) => {
+  const errors = watch(page);
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  await page.route("**/data/front/frames/index.json", async (route) => { await gate; await route.continue(); });
+  await page.goto("/");
+  await page.evaluate(() => { location.hash = "#/pertes"; });
+  await expect(page.locator("nav a.active")).toHaveText("Pertes");
+  release();
+  await page.waitForTimeout(1500);
+  expect(new URL(page.url()).hash).toBe("#/pertes");
+  await expect(page.locator("nav a.active")).toHaveText("Pertes");
+  expect(errors).toEqual([]);
 });
