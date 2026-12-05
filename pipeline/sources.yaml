@@ -47,3 +47,43 @@ airforce_ua:
     site: https://t.me/kpszsu
     feed: https://t.me/s/kpszsu
   hosts: [t.me]
+
+# --- Pertes (incrément 2) ---
+ua_gs:
+  enabled: true
+  kind: losses
+  name: État-major des forces armées ukrainiennes (via russianwarship.rip)
+  declared_by: UA
+  urls:
+    site: https://russianwarship.rip
+    api: https://russianwarship.rip/api/v2/statistics
+  hosts: [russianwarship.rip]
+
+oryx:
+  enabled: true
+  kind: losses
+  name: Oryx (pertes matérielles documentées visuellement)
+  declared_by: independent
+  urls:
+    site: https://www.oryxspioenkop.com
+    RU: https://www.oryxspioenkop.com/2022/02/attack-on-europe-documenting-equipment.html
+    UA: https://www.oryxspioenkop.com/2022/02/attack-on-europe-documenting-ukrainian.html
+  hosts: [www.oryxspioenkop.com]
+
+mediazona:
+  enabled: true
+  kind: losses
+  name: Mediazona / BBC russe (militaires russes tués identifiés nominativement)
+  declared_by: independent
+  urls:
+    site: https://en.zona.media/article/2022/05/20/casualties_eng
+  hosts: [en.zona.media]
+
+ualosses:
+  enabled: true
+  kind: losses
+  name: UALosses (militaires ukrainiens identifiés nominativement)
+  declared_by: independent
+  urls:
+    site: https://ualosses.org/en/soldiers/
+  hosts: [ualosses.org]

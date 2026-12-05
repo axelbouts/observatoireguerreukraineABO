@@ -13,6 +13,11 @@ RULES = [
     ("front/isw.geojson", "front_snapshot.schema.json"),
     ("front/weekly.json", "front_weekly.schema.json"),
     ("strikes/daily.json", "strikes.schema.json"),
+    ("losses/ua_gs.json", "losses_history.schema.json"),
+    ("losses/mediazona.json", "losses_history.schema.json"),
+    ("losses/ualosses.json", "losses_history.schema.json"),
+    ("losses/oryx.json", "losses_oryx.schema.json"),
+    ("losses/statements.json", "losses_statements.schema.json"),
 ]
 
 

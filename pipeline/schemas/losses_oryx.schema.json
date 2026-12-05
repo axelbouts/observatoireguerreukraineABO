@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pertes matérielles documentées (Oryx)",
+  "type": "object",
+  "required": ["source", "declared_by", "updated", "current", "history"],
+  "properties": {
+    "source": {"type": "object", "required": ["name", "url"],
+               "properties": {"name": {"type": "string"}, "url": {"type": "string", "pattern": "^https://"}}},
+    "declared_by": {"const": "independent"},
+    "updated": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+    "current": {"type": "object", "required": ["RU", "UA"], "additionalProperties": false, "properties": {
+      "RU": {"$ref": "#/$defs/side"}, "UA": {"$ref": "#/$defs/side"}}},
+    "history": {"type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["date", "RU", "UA"],
+      "properties": {"date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+                     "RU": {"$ref": "#/$defs/counts"}, "UA": {"$ref": "#/$defs/counts"}}}}
+  },
+  "$defs": {
+    "counts": {"type": "object", "required": ["total", "destroyed", "damaged", "abandoned", "captured"],
+               "additionalProperties": {"type": "integer", "minimum": 0}},
+    "side": {"type": "object", "required": ["totals", "categories"], "properties": {
+      "totals": {"$ref": "#/$defs/counts"},
+      "categories": {"type": "array", "minItems": 1, "items": {
+        "type": "object", "required": ["name", "total", "destroyed", "damaged", "abandoned", "captured"],
+        "properties": {"name": {"type": "string", "maxLength": 120}},
+        "additionalProperties": {"type": "integer", "minimum": 0}}}}}
+  }
+}
