@@ -29,6 +29,11 @@ fil OSINT · pertes · géopolitique · drones (voir `docs/superpowers/specs/202
 | Fil OSINT | RSS Kyiv Independent, Ukrainska Pravda, Meduza, Bellingcat ; Telegram DeepState, Rybar | camp de la source |
 | Déclarations des États | GOV.UK, Conseil de l'UE, MID russe (flux officiels) ; GDELT ; fil OSINT ; frise `data/geopolitics/highlights.yaml` | officiel ou presse |
 | Unités par secteur | relevé automatique dans le fil OSINT + saisie `data/forces/units.yaml` | estimation |
+| Régions visées (alertes en temps réel) | Armée de l'air ukrainienne, @kpszsu ; contours des oblasts : OpenStreetMap (ODbL) | Ukraine |
+| Grandes batailles | zones et localités clés `data/battles/battles.yaml` × carte DeepStateMap | indépendant |
+| Localités changeant de mains | OpenStreetMap (Overpass, cache 90 j `data/geo/settlements.json`) × DeepStateMap | indépendant |
+| Feux détectés par satellite | NASA FIRMS, VIIRS 48 h (fichiers publics sans clé) | indépendant |
+| Guerre hybride en Europe | The Record, EUvsDisinfo, Notes from Poland, ERR ; fils OSINT et géopolitique ; saisie `data/hybrid/incidents.yaml` | camp de la source |
 
 ## Architecture
 
