@@ -1,5 +1,5 @@
 import { loadJSON, type Meta } from "./data";
-import { freshness } from "./freshness";
+import { dataFreshness } from "./freshness";
 import { escapeHtml, fmtDate } from "./labels";
 import { currentRoute, ROUTES } from "./router";
 
@@ -13,10 +13,11 @@ const COLLECTOR_LABELS: Record<string, string> = {
 function banner(meta: Meta, now: Date): string {
   const issues = Object.entries(meta.collectors)
     .map(([name, c]) => {
-      const f = freshness(c.last_success, now);
+      const f = dataFreshness(c, now);
       const label = escapeHtml(COLLECTOR_LABELS[name] ?? name);
-      if (c.status === "error") return `<li class="err">${label} : erreur à la dernière collecte</li>`;
-      if (f !== "fresh") return `<li class="warn">${label} : données obsolètes</li>`;
+      const asOf = c.data_date ? ` (données au ${fmtDate(c.data_date)})` : "";
+      if (c.status === "error") return `<li class="err">${label} : erreur à la dernière collecte${asOf}</li>`;
+      if (f !== "fresh") return `<li class="warn">${label} : données obsolètes${asOf}</li>`;
       return "";
     })
     .filter(Boolean)

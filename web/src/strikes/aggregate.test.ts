@@ -41,3 +41,10 @@ it("agrège par mois et par jour", () => {
 it("topModels trié", () => {
   expect(topModels(days, 5)).toEqual([{ model: "Х-101", launched: 10 }, { model: "Кинджал", launched: 4 }]);
 });
+
+it("les leurres perdus par guerre électronique comptent comme neutralisés", () => {
+  const x = { ...d("2025-03-06", "night", 0, 112, null, 68), lost_ew: 43 } as StrikeDay;
+  const b = aggregate([x], "day")[0];
+  expect(b.destroyed_drones).toBe(111);
+  expect(b.intercept_rate_drones).toBeCloseTo(111 / 112);
+});

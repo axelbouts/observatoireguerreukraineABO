@@ -15,3 +15,11 @@ def test_validate_accepts_good_and_ignores_unknown(tmp_path):
     (tmp_path / "front/weekly.json").write_text(json.dumps({"weeks": []}))
     (tmp_path / "meta.json").write_text("{}")
     assert validate_dir(tmp_path) == []
+
+
+def test_cli_lists_invalid_paths(tmp_path, capsys):
+    from pipeline.validate import main
+    (tmp_path / "front").mkdir()
+    (tmp_path / "front/weekly.json").write_text('{"weeks": [{"week": "bad"}]}')
+    assert main([str(tmp_path), "--invalid-paths"]) == 0
+    assert capsys.readouterr().out.strip() == "front/weekly.json"

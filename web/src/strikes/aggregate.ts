@@ -6,6 +6,8 @@ export interface StrikeDay {
   destroyed: { missiles: number | null; drones: number | null };
   by_model: Record<string, number>;
   hits_locations: number | null;
+  /** leurres « локаційно втрачені » (brouillage), publiés à part en 2024-2025 */
+  lost_ew?: number | null;
   partial: boolean;
   post_id: number;
   post_url: string;
@@ -52,7 +54,10 @@ export function aggregate(days: StrikeDay[], p: Period): Bucket[] {
     b.launched_missiles += d.launched.missiles;
     b.launched_drones += d.launched.drones;
     if (d.destroyed.missiles != null) { b.destroyed_missiles += d.destroyed.missiles; b._lm += d.launched.missiles; }
-    if (d.destroyed.drones != null) { b.destroyed_drones += d.destroyed.drones; b._ld += d.launched.drones; }
+    if (d.destroyed.drones != null) {
+      b.destroyed_drones += d.destroyed.drones + (d.lost_ew ?? 0);
+      b._ld += d.launched.drones;
+    }
     acc.set(k, b);
   }
   return [...acc.values()]

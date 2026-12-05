@@ -6,6 +6,7 @@ export interface CollectorMeta {
   last_attempt: string;
   error: string | null;
   files: string[];
+  data_date?: string | null;
 }
 
 export interface Meta { generated_at: string; collectors: Record<string, CollectorMeta> }

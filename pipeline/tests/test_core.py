@@ -55,3 +55,32 @@ def test_load_sources_skips_disabled(tmp_path):
     p = tmp_path / "s.yaml"
     p.write_text("a:\n  enabled: true\n  hosts: [x.org]\nb:\n  enabled: false\n  hosts: [y.org]\n")
     assert list(load_sources(p)) == ["a"]
+
+
+class DatedCollector(OkCollector):
+    name = "dated"
+    data_date = "2026-12-04"
+
+
+def test_meta_records_data_date(tmp_path):
+    meta = run_all([DatedCollector(), OkCollector()], make_ctx(tmp_path))
+    assert meta["collectors"]["dated"]["data_date"] == "2026-12-04"
+    assert meta["collectors"]["ok"]["data_date"] is None
+
+
+class InvalidCollector:
+    name = "invalid"
+
+    def collect(self, ctx):
+        p = ctx.data_dir / "front" / "weekly.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text('{"weeks": [{"week": "bad"}]}')
+        return [p]
+
+
+def test_invalid_output_marks_collector_error_others_ok(tmp_path):
+    meta = run_all([InvalidCollector(), OkCollector()], make_ctx(tmp_path))
+    assert meta["collectors"]["invalid"]["status"] == "error"
+    assert "schéma" in meta["collectors"]["invalid"]["error"]
+    assert meta["collectors"]["invalid"]["invalid_files"] == ["front/weekly.json"]
+    assert meta["collectors"]["ok"]["status"] == "ok"

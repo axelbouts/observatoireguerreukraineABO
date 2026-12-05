@@ -20,11 +20,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: "3.12"
+          python-version: "3.13"
           cache: pip
-      - run: pip install -e .
+          cache-dependency-path: requirements.lock
+      - name: Dépendances épinglées (empreintes vérifiées)
+        run: |
+          pip install --require-hashes -r requirements.lock
+          pip install --no-deps -e .
       - name: Collecte
         run: python -m pipeline.run --data-dir data
+      - name: Restauration des fichiers invalides (le collecteur concerné est déjà en erreur dans meta.json)
+        run: |
+          python -m pipeline.validate data --invalid-paths > invalid.txt
+          while read -r f; do
+            echo "invalide : data/$f"
+            git checkout -- "data/$f" 2>/dev/null || rm -f "data/$f"
+          done < invalid.txt
+          rm invalid.txt
       - name: Validation des schémas
         run: python -m pipeline.validate data
       - name: Commit des données

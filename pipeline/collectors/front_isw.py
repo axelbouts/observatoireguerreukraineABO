@@ -13,6 +13,7 @@ QUERY = "/query?where=1%3D1&outFields=OBJECTID&outSR=4326&f=geojson"
 
 class IswCollector:
     name = "front_isw"
+    data_date: str | None = None
 
     def collect(self, ctx: Context) -> list[Path]:
         src = ctx.sources["isw"]
@@ -33,6 +34,8 @@ class IswCollector:
             features.append({"type": "Feature", "geometry": to_geojson(geom), "properties": {
                 "layer": layer, "source": source_ref(src), "declared_by": src["declared_by"],
                 "date": ctx.today.isoformat(), "source_updated": edited}})
+        edits = [f["properties"]["source_updated"] for f in features if f["properties"]["source_updated"]]
+        self.data_date = max(edits)[:10] if edits else None
         path = ctx.data_dir / "front" / "isw.geojson"
         write_json_atomic(path, {"type": "FeatureCollection", "features": features})
         return [path]

@@ -21,8 +21,12 @@ def _created(item: dict[str, Any]) -> datetime:
     return datetime.fromisoformat(item["createdAt"].replace("Z", "+00:00"))
 
 
-def pick_daily_snapshots(history: list[dict[str, Any]], have: set[date], today: date) -> dict[date, int]:
-    """Dernier snapshot de chaque jour sur la fenêtre récente, dernier de chaque semaine ISO avant."""
+def pick_daily_snapshots(history: list[dict[str, Any]], have: dict[date, int], today: date) -> dict[date, int]:
+    """Dernier snapshot de chaque jour sur la fenêtre récente, dernier de chaque semaine ISO avant.
+
+    `have` associe chaque jour stocké à l'id du snapshot utilisé : un snapshot plus récent du même jour
+    (publié après la collecte du matin) remplace le fichier.
+    """
     cutoff = today - timedelta(days=DAILY_WINDOW_DAYS)
     have_weeks = {d.isocalendar()[:2] for d in have}
     latest: dict[Any, dict[str, Any]] = {}
@@ -38,7 +42,7 @@ def pick_daily_snapshots(history: list[dict[str, Any]], have: set[date], today: 
     picked = {}
     for key, item in latest.items():
         day = _created(item).date()
-        if day in have or (not isinstance(key, date) and key in have_weeks):
+        if item["id"] <= have.get(day, -1) or (not isinstance(key, date) and day not in have and key in have_weeks):
             continue
         picked[day] = item["id"]
     return dict(sorted(picked.items()))
@@ -79,15 +83,28 @@ def prune_daily(daily_dir: Path, today: date) -> None:
             (daily_dir / f"{d.isoformat()}.geojson").unlink()
 
 
-def write_index(front_dir: Path) -> Path:
+def write_index(front_dir: Path, ids: dict[str, int] | None = None) -> Path:
     days = sorted(p.stem for p in (front_dir / "daily").glob("*.geojson"))
     path = front_dir / "index.json"
-    write_json_atomic(path, {"days": days})
+    known = ids or {}
+    write_json_atomic(path, {"days": days, "ids": {d: known[d] for d in days if d in known}})
     return path
+
+
+def _stored_ids(front_dir: Path, today: date) -> dict[date, int]:
+    """Ids des snapshots stockés. Sans id connu (ancien index), seuls les 2 derniers jours sont revérifiés."""
+    index = front_dir / "index.json"
+    ids = json.loads(index.read_text()).get("ids", {}) if index.exists() else {}
+    out = {}
+    for p in (front_dir / "daily").glob("*.geojson"):
+        d = date.fromisoformat(p.stem)
+        out[d] = ids.get(p.stem, 0 if d >= today - timedelta(days=2) else 1 << 62)
+    return out
 
 
 class DeepStateCollector:
     name = "front_deepstate"
+    data_date: str | None = None
 
     def collect(self, ctx: Context) -> list[Path]:
         src = ctx.sources["deepstate"]
@@ -97,7 +114,8 @@ class DeepStateCollector:
         history = json.loads(ctx.fetch(src["urls"]["history"]))
         if not isinstance(history, list):
             raise ValueError("historique DeepState : liste attendue")
-        have = {date.fromisoformat(p.stem) for p in daily.glob("*.geojson")}
+        have = _stored_ids(front, ctx.today)
+        ids = {d.isoformat(): i for d, i in have.items() if i < 1 << 62}
         todo = list(pick_daily_snapshots(history, have, ctx.today).items())
         if len(todo) > MAX_DOWNLOADS:
             log.warning("%d snapshots à rattraper, %d cette fois", len(todo), MAX_DOWNLOADS)
@@ -113,8 +131,11 @@ class DeepStateCollector:
                 continue
             path = daily / f"{day.isoformat()}.geojson"
             write_json_atomic(path, snap)
+            ids[day.isoformat()] = sid
             written.append(path)
         if todo and not written:
             raise ValueError(f"aucun snapshot lisible ({failures[0]})")
         prune_daily(daily, ctx.today)
-        return written + [write_index(front)]
+        stored = sorted(p.stem for p in daily.glob("*.geojson"))
+        self.data_date = stored[-1] if stored else None
+        return written + [write_index(front, ids)]

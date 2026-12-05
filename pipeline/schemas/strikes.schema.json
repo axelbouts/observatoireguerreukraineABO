@@ -11,6 +11,7 @@
     "newest_post_id": {"type": "integer"},
     "oldest_post_id": {"type": ["integer", "null"]},
     "backfill_complete": {"type": "boolean"},
+    "gaps": {"type": "array", "items": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2}},
     "days": {
       "type": "array",
       "items": {
@@ -22,6 +23,7 @@
           "launched": {"$ref": "#/$defs/counts"},
           "destroyed": {"$ref": "#/$defs/counts_nullable"},
           "by_model": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+          "lost_ew": {"type": ["integer", "null"], "minimum": 0},
           "hits_locations": {"type": ["integer", "null"], "minimum": 0},
           "partial": {"type": "boolean"},
           "post_id": {"type": "integer"},

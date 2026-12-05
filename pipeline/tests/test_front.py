@@ -79,24 +79,30 @@ def test_bad_snapshot_skipped_others_written(tmp_path):
               "https://deepstatemap.live/api/history/6/geojson": b'{"type":"FeatureCollection","features":[]}',
               "https://deepstatemap.live/api/history/7/geojson": snap}
     DeepStateCollector().collect(ctx(tmp_path, routes, {"deepstate": DS_SRC}))
-    assert json.loads((tmp_path / "front/index.json").read_text()) == {"days": ["2026-12-05"]}
+    assert json.loads((tmp_path / "front/index.json").read_text())["days"] == ["2026-12-05"]
 
 
 def test_one_snapshot_per_day_latest_wins():
     h = hist((1, "2026-12-04T08:00:00.000Z"), (2, "2026-12-04T18:00:00.000Z"), (3, "2026-12-05T09:00:00.000Z"))
-    picked = pick_daily_snapshots(h, have=set(), today=date(2026, 12, 5))
+    picked = pick_daily_snapshots(h, have={}, today=date(2026, 12, 5))
     assert picked == {date(2026, 12, 4): 2, date(2026, 12, 5): 3}
 
 
 def test_backfill_one_per_week_before_60_days():
     h = hist((1, "2026-01-05T08:00:00.000Z"), (2, "2026-01-07T08:00:00.000Z"), (3, "2026-01-13T08:00:00.000Z"))
-    picked = pick_daily_snapshots(h, have=set(), today=date(2026, 12, 5))
+    picked = pick_daily_snapshots(h, have={}, today=date(2026, 12, 5))
     assert picked == {date(2026, 1, 7): 2, date(2026, 1, 13): 3}
 
 
 def test_already_stored_days_skipped():
     h = hist((1, "2026-12-04T08:00:00.000Z"), (3, "2026-12-05T09:00:00.000Z"))
-    assert pick_daily_snapshots(h, have={date(2026, 12, 4)}, today=date(2026, 12, 5)) == {date(2026, 12, 5): 3}
+    assert pick_daily_snapshots(h, have={date(2026, 12, 4): 1}, today=date(2026, 12, 5)) == {date(2026, 12, 5): 3}
+
+
+def test_later_snapshot_same_day_replaces_stored_file():
+    h = hist((3, "2026-12-05T04:00:00.000Z"), (4, "2026-12-05T16:00:00.000Z"))
+    assert pick_daily_snapshots(h, have={date(2026, 12, 5): 3}, today=date(2026, 12, 6)) == {date(2026, 12, 5): 4}
+    assert pick_daily_snapshots(h, have={date(2026, 12, 5): 4}, today=date(2026, 12, 6)) == {}
 
 
 def test_collect_writes_daily_and_index_valid_schema(tmp_path):
@@ -113,7 +119,7 @@ def test_collect_writes_daily_and_index_valid_schema(tmp_path):
     layers = {f["properties"]["layer"] for f in fc["features"]}
     assert layers == {"occupied", "contested", "ua_counteroffensive"}
     assert len(fc["features"]) == 3  # une géométrie fusionnée par couche
-    assert json.loads((tmp_path / "front/index.json").read_text()) == {"days": ["2026-12-05"]}
+    assert json.loads((tmp_path / "front/index.json").read_text()) == {"days": ["2026-12-05"], "ids": {"2026-12-05": 7}}
 
 
 def test_parse_rejects_unexpected_shape(tmp_path):
@@ -143,7 +149,9 @@ def test_isw_writes_layers_with_source_date(tmp_path):
               f"{base}/I/FeatureServer/0?f=json": (FIX / "isw_claimed_layer.json").read_bytes(),
               f"{base}/C/FeatureServer/0{q}": (FIX / "isw_claimed.geojson").read_bytes(),
               f"{base}/I/FeatureServer/0{q}": (FIX / "isw_infiltration.geojson").read_bytes()}
-    files = IswCollector().collect(ctx(tmp_path, routes, {"isw": src}))
+    isw = IswCollector()
+    files = isw.collect(ctx(tmp_path, routes, {"isw": src}))
+    assert isw.data_date.startswith("2026-")  # date d'édition de la source, pas de la collecte
     fc = json.loads((tmp_path / "front/isw.geojson").read_text())
     assert files == [tmp_path / "front/isw.geojson"]
     assert {f["properties"]["layer"] for f in fc["features"]} == {"claimed", "infiltration"}

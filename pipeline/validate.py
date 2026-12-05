@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import jsonschema
 
@@ -16,21 +16,42 @@ RULES = [
 ]
 
 
-def validate_dir(data_dir: Path) -> list[str]:
-    errors = []
+def _schema_for(rel: str) -> str | None:
     for pattern, schema_name in RULES:
+        if PurePosixPath(rel).match(pattern):
+            return schema_name
+    return None
+
+
+def validate_files(data_dir: Path, rels: list[str]) -> list[tuple[str, str]]:
+    """(chemin relatif, message) pour chaque fichier invalide parmi `rels`."""
+    errors = []
+    for rel in sorted(rels):
+        schema_name = _schema_for(rel)
+        if not schema_name:
+            continue
         schema = json.loads((SCHEMAS / schema_name).read_text(encoding="utf-8"))
-        for path in sorted(Path(data_dir).glob(pattern)):
-            rel = path.relative_to(data_dir).as_posix()
-            try:
-                jsonschema.validate(json.loads(path.read_text(encoding="utf-8")), schema)
-            except (json.JSONDecodeError, jsonschema.ValidationError) as exc:
-                errors.append(f"{rel}: {str(exc).splitlines()[0]}")
+        try:
+            jsonschema.validate(json.loads((Path(data_dir) / rel).read_text(encoding="utf-8")), schema)
+        except (json.JSONDecodeError, jsonschema.ValidationError) as exc:
+            errors.append((rel, str(exc).splitlines()[0]))
     return errors
 
 
+def validate_dir(data_dir: Path) -> list[str]:
+    rels = [p.relative_to(data_dir).as_posix() for pattern, _ in RULES for p in Path(data_dir).glob(pattern)]
+    return [f"{rel}: {msg}" for rel, msg in validate_files(data_dir, rels)]
+
+
 def main(argv: list[str]) -> int:
-    errors = validate_dir(Path(argv[0] if argv else "data"))
+    """`data` : échoue si un fichier est invalide. `data --invalid-paths` : liste les fichiers invalides (code 0)."""
+    args = [a for a in argv if not a.startswith("--")]
+    data_dir = Path(args[0] if args else "data")
+    if "--invalid-paths" in argv:
+        for e in validate_dir(data_dir):
+            print(e.split(": ", 1)[0])
+        return 0
+    errors = validate_dir(data_dir)
     for e in errors:
         print(e, file=sys.stderr)
     return 1 if errors else 0

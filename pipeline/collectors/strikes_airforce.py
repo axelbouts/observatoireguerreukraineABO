@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import html
 import json
+import logging
 import re
 import time
 from datetime import date, datetime, timedelta
@@ -14,6 +15,8 @@ from pathlib import Path
 from typing import Any
 
 from pipeline.core import Context, source_ref, write_json_atomic
+
+log = logging.getLogger(__name__)
 
 WAR_START = date(2022, 2, 24)
 KYIV_OFFSET = timedelta(hours=2)
@@ -65,8 +68,11 @@ def _report_date(text: str, posted: datetime) -> date:
     m = re.search(r"У ніч на (\d{1,2}) ([а-яії]+)", text)
     local = (posted + KYIV_OFFSET).date()
     if m and m.group(2) in MONTHS:
-        d = date(local.year, MONTHS[m.group(2)], int(m.group(1)))
-        return d if d <= local else date(local.year - 1, d.month, d.day)
+        try:
+            d = date(local.year, MONTHS[m.group(2)], int(m.group(1)))
+            return d if d <= local else date(local.year - 1, d.month, d.day)
+        except ValueError:  # coquille (« 31 лютого ») : on garde la date de publication
+            return local
     return local
 
 
@@ -105,6 +111,8 @@ def parse_report(post: dict[str, Any]) -> dict[str, Any] | None:
         if d_m or d_d:
             break
     hits = re.search(r"влучання[^.]*?на\s+(\d+)\s+локаці", text)
+    lost_re = rf"{NUM}\s+(?:[а-яії]+\s+)?(?:безпілотник|БпЛА|дрон)[^\n.]{{0,60}}?локаційно\s+втрачен"
+    lost = re.search(lost_re, rest, re.I)
     posted = datetime.fromisoformat(post["datetime"])
     return {
         "date": _report_date(text, posted).isoformat(),
@@ -113,6 +121,7 @@ def parse_report(post: dict[str, Any]) -> dict[str, Any] | None:
         "destroyed": {"missiles": _n(d_m.group(1)) if d_m else None, "drones": _n(d_d.group(1)) if d_d else None},
         "by_model": by_model,
         "hits_locations": int(hits.group(1)) if hits else None,
+        "lost_ew": _n(lost.group(1)) if lost else None,
         "partial": _missiles_partial(attack),
         "post_id": post["id"],
         "post_url": post["url"],
@@ -137,11 +146,21 @@ def merge_days(existing: list[dict[str, Any]], new: list[dict[str, Any]]) -> lis
 
 
 class AirforceCollector:
+    """Parcourt le canal par pages (t.me/s/<canal>?before=<id>) avec un budget de pages par exécution.
+
+    État persistant (dans daily.json) :
+    - newest_post_id : tout ce qui est au-dessus a été vu ; n'avance que lorsque la remontée l'a rejoint ;
+    - gaps : intervalles [before, stop] restant à parcourir (panne plus longue que le budget) ;
+    - oldest_post_id / backfill_complete : progression de l'historique.
+    L'état est écrit même si une page échoue en cours de route.
+    """
+
     name = "strikes_airforce"
 
     def __init__(self, max_pages: int = 300, delay: float = 1.0):
         self.max_pages = max_pages
         self.delay = delay
+        self.data_date: str | None = None
 
     def collect(self, ctx: Context) -> list[Path]:
         src = ctx.sources["airforce_ua"]
@@ -149,26 +168,36 @@ class AirforceCollector:
         channel = feed.rstrip("/").rsplit("/", 1)[-1]
         path = ctx.data_dir / "strikes" / "daily.json"
         state = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-        newest, oldest = state.get("newest_post_id", 0), state.get("oldest_post_id")
-        done = state.get("backfill_complete", False)
+        st = {
+            "newest": state.get("newest_post_id", 0),
+            "oldest": state.get("oldest_post_id"),
+            "done": state.get("backfill_complete", False),
+            "gaps": [list(g) for g in state.get("gaps", [])],
+        }
         reports: list[dict[str, Any]] = []
-        budget = self.max_pages
+        budget = [self.max_pages]
 
         def crawl(before: int | None, stop_at: int) -> tuple[int | None, bool]:
-            """Remonte les pages jusqu'à stop_at (exclu). Retourne (plus petit id vu, fin atteinte)."""
-            nonlocal budget
+            """Descend depuis `before` jusqu'à stop_at (exclu). Retourne (plus petit id vu, terminé)."""
             lowest = None
-            while budget > 0:
-                budget -= 1
+            while budget[0] > 0:
+                budget[0] -= 1
                 url = feed if before is None else f"{feed}?before={before}"
-                posts = parse_channel_page(ctx.fetch(url).decode("utf-8"), channel)
+                try:
+                    posts = parse_channel_page(ctx.fetch(url).decode("utf-8"), channel)
+                except ValueError:
+                    if before is None:
+                        raise  # la page d'accueil du canal doit toujours contenir des messages
+                    return lowest, True  # page vide : début du canal atteint
                 if self.delay:
                     time.sleep(self.delay)
-                if not posts:
-                    return lowest, True
                 for p in posts:
                     if p["id"] > stop_at:
-                        r = parse_report(p)
+                        try:
+                            r = parse_report(p)
+                        except Exception as exc:  # un message anormal ne bloque jamais la collecte
+                            log.warning("message %s ignoré : %s", p["url"], exc)
+                            continue
                         if r:
                             reports.append(r)
                 before = min(p["id"] for p in posts)
@@ -178,20 +207,37 @@ class AirforceCollector:
                     return lowest, True
             return lowest, False
 
-        top_page = parse_channel_page(ctx.fetch(feed).decode("utf-8"), channel)
-        top_id = max(p["id"] for p in top_page)
-        lowest, _ = crawl(None, newest)            # 1) rattrapage des nouveaux messages
-        if oldest is None:
-            oldest = lowest
-        if not done and budget > 0 and oldest:    # 2) historique, par lots
-            low, done = crawl(oldest, 0)
-            oldest = min(oldest, low) if low else oldest
-
-        out = {
-            "source": source_ref(src), "declared_by": src["declared_by"],
-            "updated": ctx.today.isoformat(), "newest_post_id": max(newest, top_id),
-            "oldest_post_id": oldest, "backfill_complete": done,
-            "days": merge_days(state.get("days", []), reports),
-        }
-        write_json_atomic(path, out)
+        try:
+            # 1) nouveaux messages, depuis le haut jusqu'au dernier id déjà vu
+            prev_newest = st["newest"]
+            top = parse_channel_page(ctx.fetch(feed).decode("utf-8"), channel)
+            top_id = max(p["id"] for p in top)
+            budget[0] += 1  # la page d'accueil est relue par crawl : ne la compter qu'une fois
+            lowest, reached = crawl(None, prev_newest)
+            if not reached and lowest is not None and prev_newest:
+                st["gaps"].insert(0, [lowest, prev_newest])
+            st["newest"] = max(prev_newest, top_id)
+            if st["oldest"] is None:
+                st["oldest"] = lowest
+            # 2) trous laissés par une panne, en priorité sur l'historique
+            while st["gaps"] and budget[0] > 0:
+                before, stop = st["gaps"][0]
+                low, reached = crawl(before, stop)
+                if reached:
+                    st["gaps"].pop(0)
+                elif low is not None:
+                    st["gaps"][0] = [low, stop]
+            # 3) historique, par lots
+            if not st["done"] and budget[0] > 0 and st["oldest"]:
+                low, st["done"] = crawl(st["oldest"], 0)
+                st["oldest"] = min(st["oldest"], low) if low else st["oldest"]
+        finally:
+            days = merge_days(state.get("days", []), reports)
+            write_json_atomic(path, {
+                "source": source_ref(src), "declared_by": src["declared_by"],
+                "updated": ctx.today.isoformat(), "newest_post_id": st["newest"],
+                "oldest_post_id": st["oldest"], "backfill_complete": st["done"], "gaps": st["gaps"],
+                "days": days,
+            })
+            self.data_date = days[-1]["date"] if days else None
         return [path]

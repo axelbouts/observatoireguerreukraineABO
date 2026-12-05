@@ -72,7 +72,7 @@ export const strikesView: View = async (el) => {
       </div>
       <section class="charts"><div id="c-drones"></div><div id="c-missiles"></div></section>
       <p class="src">Le taux d'interception ne compte que les bilans qui publient les interceptions (les bilans de journée ne les donnent souvent pas).
-        Les drones « neutralisés » incluent le brouillage électronique. « Lancés » inclut les leurres (Gerbera, « Parodiya »).</p>
+        Les drones « neutralisés » incluent le brouillage électronique (y compris les leurres « perdus en localisation » publiés à part en 2024-2025). « Lancés » inclut les leurres (Gerbera, « Parodiya »).</p>
       <section class="two-col">
         <div><h3>Missiles par type (cumul, quand le nombre est publié)</h3>
           <table class="tbl"><tbody>${top.map((t) => `<tr><td>${escapeHtml(t.model)}</td><td class="num">${fmt(t.launched)}</td></tr>`).join("") || `<tr><td>—</td></tr>`}</tbody></table></div>
