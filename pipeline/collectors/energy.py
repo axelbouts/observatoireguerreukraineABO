@@ -207,6 +207,16 @@ def fire_near(event: dict[str, Any], points: list[dict[str, Any]], min_frp: floa
 
 
 GS_BACKFILL_UNTIL = datetime(2024, 1, 1).date()
+# Villes qui sont aussi des noms de région (« Краснодарський край », « Ростовська область »…) : écartées quand
+# le même message cite un site plus précis.
+REGIONAL = {"krasnodar", "rostov", "samara", "volgograd", "saratov", "belgorod", "kursk", "bryansk", "voronezh"}
+
+
+def drop_regional(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    by_url: dict[str, set[str]] = {}
+    for e in events:
+        by_url.setdefault(e["url"], set()).add(e["town"])
+    return [e for e in events if not (e["town"] in REGIONAL and by_url[e["url"]] - REGIONAL)]
 
 
 class RussianOilStrikesCollector:
@@ -239,7 +249,7 @@ class RussianOilStrikesCollector:
             old = by_key.get((e["town"], e["url"]), {})
             fire = fire_near(e, firms["points"], firms["high_frp_mw"]) or old.get("fire")
             by_key[(e["town"], e["url"])] = {**e, "fire": fire}
-        events = sorted(by_key.values(), key=lambda e: e["date"], reverse=True)
+        events = sorted(drop_regional(list(by_key.values())), key=lambda e: e["date"], reverse=True)
         self.data_date = events[0]["date"][:10] if events else None
         write_json_atomic(path, {
             "updated": ctx.today.isoformat(), "state": st, "source_errors": errors,

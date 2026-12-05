@@ -102,3 +102,9 @@ def test_general_staff_claims(tmp_path):
     out = json.loads(RussianOilStrikesCollector(max_pages=2, delay=0).collect(ctx)[0].read_text())
     assert any(e["town"] == "nizhnekamsk" for e in out["events"]) and out["source_errors"] == {}
     assert validate_files(tmp_path, ["energy/ru_oil.json"]) == []
+
+
+def test_drop_regional_when_site_named():
+    from pipeline.collectors.energy import drop_regional
+    ev = [{"town": "krasnodar", "url": "a"}, {"town": "ilsky", "url": "a"}, {"town": "krasnodar", "url": "b"}]
+    assert drop_regional(ev) == [{"town": "ilsky", "url": "a"}, {"town": "krasnodar", "url": "b"}]
