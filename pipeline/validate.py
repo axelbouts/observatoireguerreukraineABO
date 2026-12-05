@@ -25,6 +25,7 @@ RULES = [
     ("geopolitics/feed.json", "geopolitics.schema.json"),
     ("forces/by_sector.json", "forces.schema.json"),
     ("battles/battles.json", "battles.schema.json"),
+    ("hybrid/incidents.json", "hybrid.schema.json"),
     ("geopolitics/highlights.json", "geopolitics_highlights.schema.json"),
 ]
 

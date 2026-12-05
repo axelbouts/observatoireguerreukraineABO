@@ -192,3 +192,36 @@ gdelt:
   urls: {site: https://www.gdeltproject.org, api: https://api.gdeltproject.org/api/v2/doc/doc}
   domains: [reuters.com, apnews.com, france24.com, dw.com, aljazeera.com]
   hosts: [api.gdeltproject.org]
+
+# --- Guerre hybride en Europe (kind: hybrid) : flux de presse spécialisés, filtrés par mots-clés ---
+hybrid_therecord:
+  enabled: true
+  kind: hybrid
+  name: The Record (Recorded Future News, cyber)
+  declared_by: independent
+  urls: {site: https://therecord.media, feed: https://therecord.media/feed}
+  hosts: [therecord.media]
+
+hybrid_euvsdisinfo:
+  enabled: true
+  kind: hybrid
+  name: EUvsDisinfo (Service européen pour l'action extérieure)
+  declared_by: other:EU
+  urls: {site: https://euvsdisinfo.eu, feed: https://euvsdisinfo.eu/feed/}
+  hosts: [euvsdisinfo.eu]
+
+hybrid_notesfrompoland:
+  enabled: true
+  kind: hybrid
+  name: Notes from Poland
+  declared_by: independent
+  urls: {site: https://notesfrompoland.com, feed: https://notesfrompoland.com/feed/}
+  hosts: [notesfrompoland.com]
+
+hybrid_err:
+  enabled: true
+  kind: hybrid
+  name: ERR News (Estonie, audiovisuel public)
+  declared_by: independent
+  urls: {site: https://news.err.ee, feed: https://news.err.ee/rss}
+  hosts: [news.err.ee]

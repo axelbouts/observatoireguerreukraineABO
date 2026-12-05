@@ -143,3 +143,10 @@ ul.links li { margin-bottom: .5rem; }
 .spark polyline { fill: none; stroke: #e5604f; stroke-width: 1.5; }
 ul.links a { color: var(--text); text-decoration: none; } ul.links a:hover { text-decoration: underline; }
 .card p a, .chips a { color: var(--accent); }
+
+/* Guerre hybride */
+.hmap { height: 460px; border-radius: 6px; overflow: hidden; }
+.matrix th { font-size: .75rem; white-space: nowrap; }
+.matrix tr.sel td { background: #222832; }
+.matrix a { color: var(--accent); text-decoration: none; }
+.warn { color: #e0a84a; }

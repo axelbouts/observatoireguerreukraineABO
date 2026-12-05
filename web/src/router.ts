@@ -12,6 +12,7 @@ export const ROUTES: Route[] = [
   { path: "osint", label: "Fil OSINT", view: async () => (await import("./osint/osintView")).osintView },
   { path: "pertes", label: "Pertes", view: async () => (await import("./losses/lossesView")).lossesView },
   { path: "geopolitique", label: "Géopolitique", view: async () => (await import("./geopolitics/geoView")).geoView },
+  { path: "hybride", label: "Guerre hybride", view: async () => (await import("./hybrid/hybridView")).hybridView },
   { path: "drones", label: "Drones", view: async () => (await import("./drones/dronesView")).dronesView },
 ];
 
