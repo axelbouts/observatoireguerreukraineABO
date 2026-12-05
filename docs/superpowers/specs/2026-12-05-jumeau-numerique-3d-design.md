@@ -1,0 +1,243 @@
+# Jumeau numérique 3D de la guerre en Ukraine — conception
+
+Date : 2026-12-05 · Statut : à valider
+
+## 1. Intention
+
+L'observatoire collecte déjà beaucoup de données : front quotidien, batailles, localités, frappes, alertes par
+région, feux satellite, énergie, aide, pertes, OSINT, déclarations, guerre hybride. Mais il les présente en pages
+de tableaux. L'utilisateur trouve cette interface ni fluide ni moderne.
+
+Il veut deux choses, dans cet ordre (ses mots) :
+
+1. **D'abord une vision d'ensemble**, avec toutes les informations.
+2. **Puis zoomer** sur une thématique ou une bataille, « pour comprendre ce qu'il se passe dans la réalité, plus que
+   ce que j'entends dans les médias ».
+
+Pour les grandes batailles, il veut une cartographie qui montre **leur déroulement** et **les forces en jeu**.
+
+Il a choisi la direction **B, « jumeau 3D immersif »** : globe, relief 3D, animations (arcs, colonnes, front
+animé), plutôt qu'une carte 2D sobre (A) ou un tableau de bord en tuiles (C).
+
+Principe directeur, déduit de « plus que les médias » : chaque vue met côte à côte **ce qui est revendiqué**
+(par un camp) et **ce qui est mesuré** de façon indépendante. Par exemple :
+
+- une raffinerie annoncée touchée par l'état-major ukrainien, face à un feu détecté ou non par le satellite ;
+- un village annoncé pris, face à la carte du front ;
+- des drones « abattus » selon Moscou, face aux drones lancés selon Kyiv.
+
+Le déclarant reste affiché partout, comme aujourd'hui.
+
+## 2. Objectifs, non-objectifs, anti-objectifs
+
+**Objectifs**
+- Une scène 3D unique et persistante (globe puis théâtre ukrainien) qui porte toutes les thématiques.
+- Une **frise temporelle globale** (24/02/2022 → aujourd'hui), avec lecture animée, qui pilote toutes les couches
+  et tous les graphiques.
+- Des **lentilles** thématiques qui changent les couches de la scène et le contenu du panneau, sans changer de page.
+- Un **mode bataille** :
+  - la caméra vole vers la zone, en relief ;
+  - le front est animé semaine par semaine ;
+  - les localités clés changent de couleur ;
+  - les forces en présence sont visibles et datées ;
+  - une chronologie est synchronisée avec la frise.
+- Une navigation fluide : transitions de caméra, aucun rechargement de page, état partageable dans l'URL.
+
+**Non-objectifs**
+- Pas de simulation ni de prévision. On montre ce qui est documenté.
+- Pas de positions d'unités précises : seulement des estimations par zone, sourcées et datées.
+- Pas de compte, pas de serveur. Le site reste statique sur GitHub Pages, données produites par le pipeline quotidien.
+
+**Anti-objectifs** (un échec, même si « ça marche »)
+- L'effet « waouh » au détriment de la lecture : un chiffre doit rester lisible et comparable en un coup d'œil.
+- Un chiffre sans déclarant, ou une estimation présentée comme un fait.
+- Un site lent ou qui chauffe le téléphone. Cibles :
+  - première image en moins de 3 s en 4G ;
+  - fluide (≈ 60 i/s) sur un portable récent ;
+  - utilisable (≥ 30 i/s) sur un téléphone milieu de gamme ;
+  - repli 2D sans WebGL2.
+- Perdre des fonctions existantes : filtres OSINT, sources affichées, alertes de fraîcheur, graphiques de pertes.
+
+## 3. Contraintes
+
+- **Site statique** : tout le calcul lourd se fait dans le pipeline Python ; le navigateur ne lit que des fichiers
+  préparés.
+- **Volume** : `data/front/daily` pèse 38 Mo (286 instantanés). Le front animé exige des **images pré-calculées et
+  simplifiées** :
+  - par semaine pour la vue d'ensemble ;
+  - découpées par zone de bataille pour le mode bataille ;
+  - chargées à la demande.
+- **Fonds et relief sans clé**, vérifiés accessibles :
+  - fond sombre OpenFreeMap (déjà utilisé) ;
+  - relief AWS Terrain Tiles au format Terrarium (`elevation-tiles-prod`, données ouvertes).
+- **Bibliothèques** :
+  - MapLibre GL 6.21 (déjà utilisé ; projection globe et relief natifs) ;
+  - deck.gl 9.4 (couches 3D et animées, superposées à MapLibre) ;
+  - uPlot (graphiques, déjà utilisé).
+  - Pas de framework d'interface : on garde Vite + TypeScript, comme aujourd'hui.
+- **Sources** : plusieurs ne sont pas joignables depuis l'environnement de développement (FIRMS, Overpass, presse
+  européenne) et sont vérifiées en CI. L'interface doit gérer proprement les fichiers absents ou vides.
+- **Licences** : attribution OSM/ODbL, Kiel Institute, NASA FIRMS, DeepStateMap, ISW, affichée dans la scène.
+
+## 4. Approches envisagées
+
+| | Description | Pour | Contre |
+|---|---|---|---|
+| A | Carte 2D/2,5D comme socle, frise globale, 3D seulement en mode bataille | Léger, lisible, rapide à faire | Moins immersif |
+| **B (choisie)** | Jumeau 3D : globe, relief, deck.gl (arcs, colonnes, extrusions, front animé) | Immersif, montre les flux (frappes, aide) et le terrain | Plus lourd, 2 à 3 fois plus long ; risque de l'effet « waouh » |
+| C | Salle de crise en tuiles (grille de chiffres et mini-cartes) | Vision d'ensemble immédiate | Carte secondaire, pas d'exploration de bataille |
+
+L'utilisateur a choisi B. Les anti-objectifs de la section 2 servent de garde-fous contre son principal risque.
+
+## 5. Conception
+
+### 5.1 Structure de l'écran
+
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│ ◉ Observatoire   Ensemble · Front · Frappes · Énergie · Aide · Hybride · Pertes · Diplomatie   🔍 │
+│ [bandeau d'indicateurs du jour, cliquables]                         │
+│                                                     ┌─────────────┐ │
+│                                                     │ panneau     │ │
+│              SCÈNE 3D PLEIN ÉCRAN                   │ contextuel  │ │
+│      (globe → théâtre → bataille, relief, couches)  │ (translucide│ │
+│                                                     │  repliable) │ │
+│                                                     └─────────────┘ │
+│ ▶ 1×  ══════════════════════════●═══════  24/02/2022 ─── 05/12/2026  │
+│       (densité d'événements dessinée sous la frise)                 │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+- **Barre haute** :
+  - les lentilles ;
+  - une recherche de lieu ou de bataille (répertoire OSM + batailles + oblasts) ;
+  - l'état de fraîcheur des données, comme aujourd'hui.
+- **Bandeau d'indicateurs** : 5 ou 6 chiffres du jour, chacun avec son déclarant. Cliquer sur un chiffre ouvre la
+  lentille correspondante.
+- **Scène** : toute la surface.
+- **Panneau** : à droite sur grand écran, en volet du bas sur mobile. Il contient les graphiques, les listes et les
+  encadrés « revendiqué / mesuré ».
+- **Frise** :
+  - pas d'un jour ;
+  - boutons lecture/pause et vitesses (1 semaine/s, 1 mois/s) ;
+  - sous la frise, un histogramme de densité (frappes et changements de localités) pour repérer les moments forts.
+- **URL** : elle porte l'état complet (`#lens=front&t=2026-11-30&battle=kostiantynivka&cam=…`), pour partager une
+  vue ou revenir à une vue.
+
+### 5.2 Lentilles et couches
+
+| Lentille | Scène | Panneau |
+|---|---|---|
+| **Ensemble** (accueil) | Globe qui se pose sur l'Ukraine. Territoire occupé en relief rouge sombre, alertes des dernières 24 h en lueur par région, points chauds (batailles) pulsant selon leur rythme | Synthèse « ce qui a changé » (contenu de l'accueil actuel), lien vers chaque lentille |
+| **Front** | Territoire occupé et zone grise à la date de la frise, gains de la semaine en surbrillance, localités ayant changé de mains (marqueurs) | Rythme par secteur, liste des localités, liste des batailles (clic = mode bataille) |
+| **Frappes** | Arcs animés des zones de lancement vers les régions visées (jour de la frise). Régions en colonnes 3D selon les alertes. Feux NASA en points incandescents | Séries lancés/interceptés, régions visées, feux, comparaison des déclarations RU/UA sur les drones |
+| **Énergie** | Ukraine : régions privées de courant assombries, régions sous coupures programmées hachurées. Russie : sites pétroliers en colonnes (nombre de frappes revendiquées), anneau si un feu satellite confirme | Calendrier des coupures, frappes pétrolières (revendiqué / feu mesuré) |
+| **Aide** | Globe tourné vers l'ouest : arcs des donateurs vers Kyiv, épaisseur = montant alloué jusqu'à la date de la frise | Classement des donateurs (militaire, financier, humanitaire, % du PIB), séries mensuelles, mode d'acquisition des armes, matériel lourd |
+| **Hybride** | Europe : incidents en points pulsants par catégorie | Matrice pays × catégorie, liste filtrable |
+| **Pertes** | Scène en retrait (assombrie) | Graphiques actuels, toutes sources séparées |
+| **Diplomatie** | Capitales des acteurs en points, intensité = nombre de déclarations | Matrice acteur × thème, frise, liste (vue géopolitique actuelle) |
+
+Le fil OSINT est une **couche transversale** : on peut l'activer dans toute lentille. Ses lieux s'allument et un clic
+ouvre l'item ; ses filtres actuels sont conservés dans le panneau.
+
+### 5.3 Mode bataille
+
+On y entre depuis la lentille Front, la recherche ou un point chaud de la vue d'ensemble.
+
+1. La **caméra** vole vers la zone : inclinaison d'environ 60°, relief exagéré (×1,5 à ×2) pour lire hauteurs et
+   vallées, noms des localités au sol.
+2. Le **front s'anime** sur l'image de la frise. Les instantanés hebdomadaires sont découpés autour de la zone et
+   l'on passe de l'un à l'autre en fondu. Le territoire occupé est légèrement extrudé, la zone grise hachurée.
+3. Les **localités clés** passent de bleu à gris à rouge, à la date où leur statut change (données existantes de
+   `battles.json` et `localities.json`).
+4. Les **forces en présence** (voir 5.5) :
+   - symboles militaires simplifiés : bleu pour l'Ukraine, rouge pour la Russie, échelon (brigade, régiment,
+     division), type (mécanisé, assaut, aéroporté…) ;
+   - placés dans le secteur de la bataille où l'unité est signalée, visibles sur leur période de présence ;
+   - un clic donne la source, la date et le niveau de confiance ;
+   - pas de position fine inventée : les unités d'un même secteur sont disposées en grappe lisible le long du front.
+5. Le **panneau** contient :
+   - la courbe de surface occupée et contestée (curseur synchronisé avec la frise) ;
+   - le rythme ;
+   - une **chronologie** : changements de localités, items OSINT localisés, pics d'alertes, feux ;
+   - l'encadré « revendiqué / mesuré » de la bataille.
+6. La **lecture** sur la frise rejoue la bataille depuis sa date de début.
+
+### 5.4 Principe « revendiqué / mesuré »
+
+Chaque lentille a un encadré qui confronte une revendication à une mesure indépendante, à partir de ce qui existe
+déjà ou va exister :
+
+| Revendication | Mesure indépendante |
+|---|---|
+| Frappes pétrolières revendiquées par l'état-major ukrainien (`energy/ru_oil.json`) | Feu NASA à moins de 25 km dans les 48 h |
+| Drones « abattus » selon le ministère russe (`strikes/ru_mod_drones.json`) | Drones lancés et interceptés selon l'armée de l'air ukrainienne (camps opposés, rien n'est fusionné) |
+| Pertes déclarées (état-major ukrainien) | Morts identifiés nominativement (Mediazona, UALosses) |
+| Avancée annoncée sur une localité (presse, OSINT) | Statut de la localité sur la carte du front à la même date |
+
+### 5.5 Données nouvelles ou transformées (pipeline)
+
+1. **Images du front pour l'animation**
+   - Vue d'ensemble : une image par semaine, géométrie simplifiée, quantifiée et compacte, un fichier par semaine.
+     Cible : quelques dizaines de Ko par semaine.
+   - Mode bataille : une image par semaine découpée à 2× le rayon de la zone, un fichier par bataille.
+   - Un index des images.
+2. **Zones de lancement des frappes.** Extraites des bilans de l'armée de l'air (« з Брянської та Курської обл. »,
+   « з акваторії Чорного моря », « з повітряного простору Вологодської обл. »…). Un champ s'ajoute aux bilans, et un
+   répertoire des zones de lancement associe chaque zone à un point de départ approximatif (centre de région,
+   point en mer). Historique : relecture du canal (environ 1 h en tâche de fond).
+3. **Forces par bataille** : `data/battles/forces.yaml`, saisie datée et sourcée.
+   - Champs : bataille, camp, désignation, type, échelon, secteur, date de début, date de fin (ou en cours), URL de
+     la source, confiance (confirmée / probable / signalée).
+   - Fusion à l'affichage avec les unités relevées automatiquement dans le fil OSINT, marquées « signalée ».
+   - **Qui remplit ce fichier et à partir de quoi : question ouverte (section 7).**
+4. **Chiffres du bandeau d'indicateurs** : petit fichier `summary.json` pré-calculé, pour que la première image
+   n'attende pas tous les fichiers.
+5. Existant à afficher, déjà collecté : énergie (`energy/*.json`), aide (`aid/kiel.json`), alertes, feux, hybride,
+   localités, batailles.
+
+### 5.6 Organisation du code web
+
+- On garde Vite + TypeScript, sans framework. Un **état central** minimal (lentille, date, bataille, couches
+  actives, caméra), observable et synchronisé avec l'URL.
+- La **scène** (MapLibre globe, relief, deck.gl superposé) est créée une seule fois. Les lentilles fournissent des
+  couches deck.gl et des contenus de panneau ; changer de lentille ne recrée pas la scène.
+- Le code actuel des vues est réutilisé dans le panneau : agrégations, graphiques, filtres OSINT, rendu sûr du texte.
+- Chargement à la demande par lentille et par bataille.
+- Repli 2D (projection plane, sans relief ni extrusion) si WebGL2 est absent ou si le rendu est trop lent.
+
+### 5.7 Tests et vérification
+
+- Fonctions pures (état, URL, agrégations, préparation des couches) : tests unitaires vitest.
+- Parcours de bout en bout Playwright, sur les données de test :
+  - accueil → lentille → bataille → lecture de la frise ;
+  - partage d'URL ;
+  - absence d'erreur console ;
+  - repli 2D.
+- Mesure de performance (temps de première image, images par seconde) sur l'environnement de test, avec un seuil
+  qui fait échouer la CI.
+- Pipeline : tests des nouveaux calculs (images du front, zones de lancement, forces), validation par schéma.
+
+## 6. Ce qui est laissé au constructeur
+
+- Palette, typographie, détails des animations et des transitions, dans l'esprit sombre actuel, accessible
+  (contrastes, pas d'information portée par la seule couleur).
+- Découpage exact des fichiers et des modules, format compact des images du front.
+- Simplification des géométries, tant que les seuils de performance et la lisibilité au zoom de bataille tiennent.
+- Ordre de construction (proposé ci-dessous, ajustable).
+
+Ordre proposé :
+
+1. Scène, état et frise, avec la lentille Front et le **mode bataille sur Kostiantynivka** : premier jalon montré à
+   l'utilisateur.
+2. Ensemble et bandeau.
+3. Frappes (avec les zones de lancement).
+4. Énergie et Aide.
+5. Hybride, Pertes, Diplomatie, couche OSINT.
+6. Suppression des anciennes pages, mise à jour des tests et du README.
+
+## 7. Questions ouvertes
+
+- **Forces en présence.** Aucune source ouverte et fiable ne se collecte automatiquement. Qui alimente
+  `forces.yaml`, à partir de quelles sources, et à quel rythme ? Cela décide si les forces seront riches ou maigres
+  au lancement.
