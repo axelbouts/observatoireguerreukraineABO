@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from pipeline.core import Collector, Context, load_sources, run_all
+from pipeline.net import allowed_hosts_from, make_fetch
 
 SOURCES_PATH = Path(__file__).with_name("sources.yaml")
 
@@ -16,10 +17,8 @@ def build_collectors(sources: dict) -> list[Collector]:
 
 
 def make_context(data_dir: Path, sources: dict) -> Context:
-    def no_fetch(url: str) -> bytes:
-        raise RuntimeError("fetch non configuré")
-
-    return Context(data_dir=data_dir, today=datetime.now(UTC).date(), sources=sources, fetch=no_fetch)
+    fetch = make_fetch(allowed_hosts_from(sources))
+    return Context(data_dir=data_dir, today=datetime.now(UTC).date(), sources=sources, fetch=fetch)
 
 
 def main(argv: list[str] | None = None) -> int:
