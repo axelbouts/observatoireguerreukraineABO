@@ -4,6 +4,7 @@ import { loadJSON } from "../data";
 import { declaredByLabel, escapeHtml, fmt, fmtDate } from "../labels";
 import type { View } from "../router";
 import { aggregate, topModels, type Bucket, type Period, type StrikesFile } from "./aggregate";
+import { firmsMapUrl, hotspotsOutsideUa, sectorWeekly, type FiresFile } from "./fires";
 import { colorFor, pathOf, projector, totalsByOblast, type AlertsFile, type OblastFeature } from "./regions";
 
 const C_LAUNCHED = "#e5604f";
@@ -75,6 +76,7 @@ export const strikesView: View = async (el) => {
       <p class="src">Le taux d'interception ne compte que les bilans qui publient les interceptions (les bilans de journée ne les donnent souvent pas).
         Les drones « neutralisés » incluent le brouillage électronique (y compris les leurres « perdus en localisation » publiés à part en 2024-2025). « Lancés » inclut les leurres (Gerbera, « Parodiya »).</p>
       <section id="regions"></section>
+      <section id="fires"></section>
       <section class="two-col">
         <div><h3>Missiles par type (cumul, quand le nombre est publié)</h3>
           <table class="tbl"><tbody>${top.map((t) => `<tr><td>${escapeHtml(t.model)}</td><td class="num">${fmt(t.launched)}</td></tr>`).join("") || `<tr><td>—</td></tr>`}</tbody></table></div>
@@ -104,8 +106,31 @@ export const strikesView: View = async (el) => {
   el.querySelectorAll<HTMLButtonElement>("button[data-p]").forEach((btn) =>
     btn.addEventListener("click", () => render(btn.dataset.p as Period)));
   render(days.length > 120 ? "week" : "day");
-  await regionsSection(el.querySelector<HTMLElement>("#regions")!);
+  await Promise.all([regionsSection(el.querySelector<HTMLElement>("#regions")!), firesSection(el.querySelector<HTMLElement>("#fires")!)]);
 };
+
+async function firesSection(box: HTMLElement): Promise<void> {
+  const f = await loadJSON<FiresFile>("firms/fires.json");
+  if (!f || !Object.keys(f.days).length) return;
+  const rows = sectorWeekly(f);
+  const hot = hotspotsOutsideUa(f).slice(0, 12);
+  box.innerHTML = `
+    <h3>Feux détectés par satellite</h3>
+    <div class="two-col">
+      <div><h4>Zone du front · 7 derniers jours</h4>
+        <table class="tbl"><thead><tr><th>Secteur</th><th class="num">7 j</th><th class="num">7 j précédents</th></tr></thead><tbody>
+        ${rows.map((r) => `<tr><td>${escapeHtml(r.sector)}</td><td class="num">${fmt(r.cur)}</td><td class="num muted">${fmt(r.prev)}</td></tr>`).join("") || `<tr><td>—</td></tr>`}
+        </tbody></table></div>
+      <div><h4>Feux puissants hors d'Ukraine (≥ ${fmt(f.high_frp_mw)} MW) · 7 j</h4>
+        ${hot.length ? `<table class="tbl"><thead><tr><th>Position</th><th class="num">Puissance max.</th><th class="num">Détections</th><th>Dernière</th></tr></thead><tbody>
+          ${hot.map((h) => `<tr><td><a href="${firmsMapUrl(h.lat, h.lon)}" target="_blank" rel="noopener noreferrer">${h.lat.toFixed(2)}° N, ${h.lon.toFixed(2)}° E</a></td>
+            <td class="num">${fmt(Math.round(h.frp))} MW</td><td class="num">${fmt(h.n)}</td><td>${fmtDate(h.date)}</td></tr>`).join("")}</tbody></table>`
+          : `<p class="muted">Aucun.</p>`}</div>
+    </div>
+    <p class="src">${escapeHtml(f.source.name)} (${declaredByLabel(f.declared_by)}). Un feu détecté n'est pas une frappe : brûlis agricoles, incendies et torchères sont aussi captés.
+      Une forte puissance radiative isolée hors d'Ukraine signale plutôt un site industriel en feu (dépôt, raffinerie) — à recouper avec le fil OSINT.
+      ${Object.keys(f.source_errors).length ? `Fichiers indisponibles : ${Object.keys(f.source_errors).map(escapeHtml).join(", ")}.` : ""}</p>`;
+}
 
 const WINDOWS = [1, 7, 30, 90];
 

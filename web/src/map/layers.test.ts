@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { LAYERS, LAYER_STYLE } from "./layers";
 
 it("chaque couche a un libellé et une couleur", () => {
-  expect(LAYERS).toEqual(["occupied", "contested", "ua_counteroffensive", "claimed", "infiltration", "occupied_outline", "osint"]);
+  expect(LAYERS).toEqual(["occupied", "contested", "ua_counteroffensive", "claimed", "infiltration", "occupied_outline", "osint", "fires"]);
   for (const l of LAYERS) {
     expect(LAYER_STYLE[l].label.length).toBeGreaterThan(3);
     expect(LAYER_STYLE[l].color).toMatch(/^#[0-9a-f]{6}$/i);

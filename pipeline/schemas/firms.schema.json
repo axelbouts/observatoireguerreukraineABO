@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Feux actifs détectés par satellite (NASA FIRMS)",
+  "type": "object",
+  "required": ["source", "declared_by", "updated", "source_errors", "high_frp_mw", "days", "points"],
+  "properties": {
+    "source": {"type": "object", "required": ["name", "url"],
+               "properties": {"url": {"type": "string", "pattern": "^https://"}}},
+    "declared_by": {"const": "independent"},
+    "days": {"type": "object", "propertyNames": {"pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+             "additionalProperties": {"type": "object", "required": ["total", "sectors", "oblasts", "outside_ua", "outside_ua_high_frp"]}},
+    "points": {"type": "array", "items": {"type": "object", "required": ["lat", "lon", "frp", "date", "time", "sector", "oblast"],
+      "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}, "frp": {"type": "number"}}}}
+  }
+}

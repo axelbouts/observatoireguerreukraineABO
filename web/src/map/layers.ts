@@ -1,6 +1,6 @@
-export type Layer = "occupied" | "contested" | "ua_counteroffensive" | "claimed" | "infiltration" | "occupied_outline" | "osint";
+export type Layer = "occupied" | "contested" | "ua_counteroffensive" | "claimed" | "infiltration" | "occupied_outline" | "osint" | "fires";
 
-export const LAYERS: Layer[] = ["occupied", "contested", "ua_counteroffensive", "claimed", "infiltration", "occupied_outline", "osint"];
+export const LAYERS: Layer[] = ["occupied", "contested", "ua_counteroffensive", "claimed", "infiltration", "occupied_outline", "osint", "fires"];
 
 export const LAYER_STYLE: Record<Layer, { label: string; color: string; opacity: number; defaultOn: boolean }> = {
   occupied: { label: "Territoire sous contrôle russe", color: "#c0392b", opacity: 0.45, defaultOn: true },
@@ -10,4 +10,5 @@ export const LAYER_STYLE: Record<Layer, { label: string; color: string; opacity:
   infiltration: { label: "Zones d'infiltration russes évaluées (ISW)", color: "#d35400", opacity: 0.35, defaultOn: false },
   occupied_outline: { label: "Limite du territoire occupé", color: "#ff6b5b", opacity: 1, defaultOn: true },
   osint: { label: "Lieux cités par le fil OSINT (7 jours)", color: "#f1c40f", opacity: 0.8, defaultOn: false },
+  fires: { label: "Feux satellite NASA FIRMS (7 jours)", color: "#ff7a1a", opacity: 0.85, defaultOn: false },
 };

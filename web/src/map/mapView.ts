@@ -11,6 +11,7 @@ import { sectorPanelHtml, type SectorForces } from "./sectorPanel";
 import type { FrontFC, Weekly } from "./types";
 import { weekIndex, weekLabel } from "./weekSlider";
 import { placePoints, type OsintFile } from "../osint/feed";
+import type { FiresFile } from "../strikes/fires";
 
 maplibregl.setWorkerUrl(workerUrl);
 
@@ -29,12 +30,13 @@ function legendHtml(): string {
 }
 
 export const mapView: View = async (el) => {
-  const [weekly, sectors, isw, osint, forces] = await Promise.all([
+  const [weekly, sectors, isw, osint, forces, fires] = await Promise.all([
     loadJSON<Weekly>("front/weekly.json"),
     loadJSON<GeoJSON.FeatureCollection>("forces/sectors.geojson"),
     loadJSON<FrontFC>("front/isw.geojson"),
     loadJSON<OsintFile>("osint/feed.json"),
     loadJSON<{ sectors: Record<string, SectorForces> }>("forces/by_sector.json"),
+    loadJSON<FiresFile>("firms/fires.json"),
   ]);
   const weeks = weekly ? weekIndex(weekly) : [];
   if (!weeks.length) {
@@ -106,6 +108,23 @@ export const mapView: View = async (el) => {
           new maplibregl.Popup({ closeButton: true }).setLngLat(e.lngLat).setHTML(
             `<b>${escapeHtml(String(p.place))}</b><br/>${fmt(Number(p.n))} mention(s) en 7 jours, dont ${fmt(Number(p.confirmed))} confirmée(s)<br/>` +
             `<a href="#/osint?place=${encodeURIComponent(String(p.place))}">voir dans le fil OSINT</a>`).addTo(map);
+        });
+        continue;
+      }
+      if (l === "fires") {
+        const fc: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: (fires?.points ?? []).map((p) => ({
+          type: "Feature", properties: { frp: p.frp, date: p.date, time: p.time },
+          geometry: { type: "Point", coordinates: [p.lon, p.lat] } })) };
+        map.addSource("fires", { type: "geojson", data: fc });
+        map.addLayer({ id: l, type: "circle", source: "fires", layout: { visibility: vis }, paint: {
+          "circle-color": s.color, "circle-opacity": s.opacity,
+          "circle-radius": ["interpolate", ["linear"], ["get", "frp"], 0, 2, 50, 4, 300, 9] } });
+        map.on("click", l, (e: MapLayerMouseEvent) => {
+          const p = e.features?.[0]?.properties;
+          if (!p) return;
+          new maplibregl.Popup({ closeButton: true }).setLngLat(e.lngLat).setHTML(
+            `<b>Feu détecté</b> · ${fmtDate(String(p.date))} ${String(p.time).slice(0, 2)}:${String(p.time).slice(2)} UTC<br/>` +
+            `Puissance radiative : ${fmt(Number(p.frp))} MW<br/><span class="muted">NASA FIRMS (VIIRS) — un feu n'est pas forcément une frappe</span>`).addTo(map);
         });
         continue;
       }

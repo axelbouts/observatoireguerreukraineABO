@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from pipeline.collectors.battles import BattlesCollector
+from pipeline.collectors.firms import FirmsCollector
 from pipeline.collectors.forces import ForcesCollector
 from pipeline.collectors.front_deepstate import DeepStateCollector
 from pipeline.collectors.front_isw import IswCollector
@@ -36,6 +37,7 @@ REGISTRY: list[tuple[str, type]] = [
     ("isw", IswCollector),
     ("airforce_ua", AirforceCollector),
     ("ru_mod", RuModDronesCollector),
+    ("firms", FirmsCollector),
     ("ua_gs", UaGsCollector),
     ("oryx", OryxCollector),
     ("mediazona", MediazonaCollector),
