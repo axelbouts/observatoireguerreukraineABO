@@ -1,6 +1,6 @@
 # Jumeau numérique 3D de la guerre en Ukraine — conception
 
-Date : 2026-12-05 · Statut : à valider
+Date : 2026-12-05 · Statut : validée
 
 ## 1. Intention
 
@@ -258,8 +258,12 @@ Ordre proposé :
 5. Hybride, Pertes, Diplomatie, couche OSINT.
 6. Suppression des anciennes pages, mise à jour des tests et du README.
 
-## 7. Questions ouvertes
+## 7. Décisions de l'utilisateur
 
-- **Forces en présence.** Aucune source ouverte et fiable ne se collecte automatiquement. Qui alimente
-  `forces.yaml`, à partir de quelles sources, et à quel rythme ? Cela décide si les forces seront riches ou maigres
-  au lancement.
+- **Forces en présence (option 1, choisie le 05/12/2026)** : le constructeur alimente `forces.yaml` lui-même,
+  bataille par bataille, en commençant par Kostiantynivka (jalon 1). Sources joignables : DeepState, canaux
+  Telegram des brigades ukrainiennes et de l'état-major, ministère russe de la Défense, presse. Chaque unité est
+  datée, sourcée par un lien et qualifiée (confirmée : plusieurs sources indépendantes ou l'unité elle-même ;
+  probable : une source sérieuse ; signalée : mention isolée ou relevé automatique). Les unités russes viennent
+  surtout de sources ukrainiennes : l'interface l'indique. L'utilisateur corrige au besoin.
+- Statut : conception validée le 05/12/2026.
