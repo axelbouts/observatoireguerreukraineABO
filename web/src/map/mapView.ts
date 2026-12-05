@@ -10,6 +10,7 @@ import { LAYERS, LAYER_STYLE, type Layer } from "./layers";
 import { sectorPanelHtml } from "./sectorPanel";
 import type { FrontFC, Weekly } from "./types";
 import { weekIndex, weekLabel } from "./weekSlider";
+import { placePoints, type OsintFile } from "../osint/feed";
 
 maplibregl.setWorkerUrl(workerUrl);
 
@@ -28,10 +29,11 @@ function legendHtml(): string {
 }
 
 export const mapView: View = async (el) => {
-  const [weekly, sectors, isw] = await Promise.all([
+  const [weekly, sectors, isw, osint] = await Promise.all([
     loadJSON<Weekly>("front/weekly.json"),
     loadJSON<GeoJSON.FeatureCollection>("forces/sectors.geojson"),
     loadJSON<FrontFC>("front/isw.geojson"),
+    loadJSON<OsintFile>("osint/feed.json"),
   ]);
   const weeks = weekly ? weekIndex(weekly) : [];
   if (!weeks.length) {
@@ -92,6 +94,20 @@ export const mapView: View = async (el) => {
       const s = LAYER_STYLE[l];
       const src = ISW_LAYERS.includes(l) ? "isw" : "front";
       const vis = s.defaultOn ? "visible" : "none";
+      if (l === "osint") {
+        map.addSource("osint", { type: "geojson", data: osint ? placePoints(osint) : EMPTY });
+        map.addLayer({ id: l, type: "circle", source: "osint", layout: { visibility: vis }, paint: {
+          "circle-color": s.color, "circle-opacity": s.opacity, "circle-stroke-color": "#111", "circle-stroke-width": 1,
+          "circle-radius": ["interpolate", ["linear"], ["get", "n"], 1, 4, 10, 9, 40, 16] } });
+        map.on("click", l, (e: MapLayerMouseEvent) => {
+          const p = e.features?.[0]?.properties;
+          if (!p) return;
+          new maplibregl.Popup({ closeButton: true }).setLngLat(e.lngLat).setHTML(
+            `<b>${escapeHtml(String(p.place))}</b><br/>${fmt(Number(p.n))} mention(s) en 7 jours, dont ${fmt(Number(p.confirmed))} confirmée(s)<br/>` +
+            `<a href="#/osint?place=${encodeURIComponent(String(p.place))}">voir dans le fil OSINT</a>`).addTo(map);
+        });
+        continue;
+      }
       if (l === "occupied_outline") {
         map.addLayer({ id: l, type: "line", source: "front", filter: ["==", ["get", "layer"], "occupied"],
           layout: { visibility: vis }, paint: { "line-color": s.color, "line-width": 1.4 } });

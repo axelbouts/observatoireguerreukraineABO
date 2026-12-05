@@ -97,3 +97,61 @@ ru_mod:
     site: https://t.me/mod_russia
     feed: https://t.me/s/mod_russia
   hosts: [t.me]
+
+# --- Fil OSINT (incrément 4) ---
+# osint_kind : rss | telegram. Seuls ces flux sont lus ; texte brut uniquement, aucun média embarqué.
+osint_kyivindependent:
+  enabled: true
+  kind: osint
+  osint_kind: rss
+  name: The Kyiv Independent
+  declared_by: UA
+  urls: {site: https://kyivindependent.com, feed: https://kyivindependent.com/news-archive/rss/}
+  hosts: [kyivindependent.com]
+
+osint_pravda:
+  enabled: true
+  kind: osint
+  osint_kind: rss
+  name: Ukrainska Pravda
+  declared_by: UA
+  urls: {site: https://www.pravda.com.ua/eng/, feed: https://www.pravda.com.ua/eng/rss/}
+  hosts: [www.pravda.com.ua]
+
+osint_meduza:
+  enabled: true
+  kind: osint
+  osint_kind: rss
+  name: Meduza (média russe en exil)
+  declared_by: independent
+  filter: true
+  urls: {site: https://meduza.io/en, feed: https://meduza.io/rss/en/all}
+  hosts: [meduza.io]
+
+osint_bellingcat:
+  enabled: true
+  kind: osint
+  osint_kind: rss
+  name: Bellingcat
+  declared_by: independent
+  filter: true
+  urls: {site: https://www.bellingcat.com, feed: https://www.bellingcat.com/feed/}
+  hosts: [www.bellingcat.com]
+
+osint_deepstate:
+  enabled: true
+  kind: osint
+  osint_kind: telegram
+  name: DeepState (Telegram)
+  declared_by: UA
+  urls: {site: https://t.me/DeepStateUA, feed: https://t.me/s/DeepStateUA}
+  hosts: [t.me]
+
+osint_rybar:
+  enabled: true
+  kind: osint
+  osint_kind: telegram
+  name: Rybar (blogueur militaire pro-russe, Telegram)
+  declared_by: RU
+  urls: {site: https://t.me/rybar, feed: https://t.me/s/rybar}
+  hosts: [t.me]

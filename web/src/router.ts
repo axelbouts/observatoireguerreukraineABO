@@ -7,13 +7,13 @@ export interface Route { path: string; label: string; view?: () => Promise<View>
 export const ROUTES: Route[] = [
   { path: "carte", label: "Carte", view: async () => (await import("./map/mapView")).mapView },
   { path: "frappes", label: "Frappes", view: async () => (await import("./strikes/strikesView")).strikesView },
-  { path: "osint", label: "Fil OSINT" },
+  { path: "osint", label: "Fil OSINT", view: async () => (await import("./osint/osintView")).osintView },
   { path: "pertes", label: "Pertes", view: async () => (await import("./losses/lossesView")).lossesView },
   { path: "geopolitique", label: "Géopolitique" },
   { path: "drones", label: "Drones", view: async () => (await import("./drones/dronesView")).dronesView },
 ];
 
 export function currentRoute(hash: string): Route {
-  const path = hash.replace(/^#\/?/, "");
+  const path = hash.replace(/^#\/?/, "").split("?")[0];
   return ROUTES.find((r) => r.path === path && r.view) ?? ROUTES[0];
 }

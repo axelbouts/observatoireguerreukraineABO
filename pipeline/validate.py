@@ -20,6 +20,7 @@ RULES = [
     ("losses/oryx.json", "losses_oryx.schema.json"),
     ("losses/statements.json", "losses_statements.schema.json"),
     ("drones/production.json", "drones_production.schema.json"),
+    ("osint/feed.json", "osint.schema.json"),
 ]
 
 

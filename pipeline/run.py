@@ -16,6 +16,7 @@ from pipeline.collectors.losses import (
     UaGsCollector,
     UaLossesCollector,
 )
+from pipeline.collectors.osint import OsintCollector
 from pipeline.collectors.strikes_airforce import AirforceCollector
 from pipeline.collectors.strikes_ru_mod import RuModDronesCollector
 from pipeline.core import Collector, Context, load_sources, run_all
@@ -39,7 +40,7 @@ REGISTRY: list[tuple[str, type]] = [
 
 def build_collectors(sources: dict) -> list[Collector]:
     collectors: list[Collector] = [cls() for key, cls in REGISTRY if key in sources]
-    return collectors + [WeeklyFront(), StatementsCollector(), DronesProductionCollector()]
+    return collectors + [WeeklyFront(), StatementsCollector(), DronesProductionCollector(), OsintCollector()]
 
 
 def make_context(data_dir: Path, sources: dict) -> Context:

@@ -1,0 +1,54 @@
+# Gazetteer : localités suivies par le fil OSINT. stems = débuts de mots (EN / UK / RU), insensibles à la casse.
+# Coordonnées approximatives (centre-ville). Le secteur est déduit de data/forces/sectors.geojson.
+Kyiv: {lat: 50.45, lon: 30.52, stems: [Kyiv, Kiev, Київ, Києв, Киев]}
+Kharkiv: {lat: 49.99, lon: 36.23, stems: [Kharkiv, Харків, Харков]}
+Odesa: {lat: 46.48, lon: 30.73, stems: [Odesa, Odessa, Одес]}
+Dnipro: {lat: 48.46, lon: 35.05, stems: [Dnipro, Дніпр, Днепр]}
+Zaporijjia: {lat: 47.84, lon: 35.14, stems: [Zaporizhzhia, Zaporizhia, Запоріжж, Запорож]}
+Kherson: {lat: 46.64, lon: 32.62, stems: [Kherson, Херсон]}
+Mykolaïv: {lat: 46.98, lon: 31.99, stems: [Mykolaiv, Миколаїв, Николаев]}
+Soumy: {lat: 50.91, lon: 34.80, stems: [Sumy, Суми, Сумах, Сумщин, Сумськ, Сумы, Сумск]}
+Lviv: {lat: 49.84, lon: 24.03, stems: [Lviv, Львів, Львов]}
+Tchernihiv: {lat: 51.49, lon: 31.29, stems: [Chernihiv, Чернігів, Чернигов]}
+Kryvyï Rih: {lat: 47.91, lon: 33.39, stems: [Kryvyi Rih, Кривий Ріг, Кривого Рог, Кривой Рог]}
+Nikopol: {lat: 47.57, lon: 34.40, stems: [Nikopol, Нікопол, Никопол]}
+Pavlohrad: {lat: 48.53, lon: 35.87, stems: [Pavlohrad, Павлоград]}
+Pokrovsk: {lat: 48.28, lon: 37.18, stems: [Pokrovsk, Покровськ, Покровск]}
+Myrnohrad: {lat: 48.30, lon: 37.26, stems: [Myrnohrad, Мирноград, Димитров]}
+Dobropillia: {lat: 48.47, lon: 37.08, stems: [Dobropillia, Добропілл, Доброполь]}
+Kostiantynivka: {lat: 48.53, lon: 37.71, stems: [Kostiantynivka, Kostyantynivka, Костянтинівк, Константиновк]}
+Kramatorsk: {lat: 48.72, lon: 37.56, stems: [Kramatorsk, Краматорськ, Краматорск]}
+Sloviansk: {lat: 48.85, lon: 37.61, stems: [Sloviansk, Слов'янськ, Слов’янськ, Славянск]}
+Droujkivka: {lat: 48.62, lon: 37.53, stems: [Druzhkivka, Дружківк, Дружковк]}
+Tchassiv Iar: {lat: 48.59, lon: 37.84, stems: [Chasiv Yar, Часів Яр, Часовом Яр, Часов Яр, Часового Яр]}
+Toretsk: {lat: 48.40, lon: 37.85, stems: [Toretsk, Торецьк, Торецк, Дзержинск]}
+Siversk: {lat: 48.87, lon: 38.10, stems: [Siversk, Сіверськ, Северск]}
+Lyman: {lat: 48.99, lon: 37.80, stems: [Lyman, Лиман]}
+Koupiansk: {lat: 49.71, lon: 37.62, stems: [Kupiansk, Kupyansk, Куп'янськ, Куп’янськ, Купянск]}
+Borova: {lat: 49.38, lon: 37.62, stems: [Borova, Борова, Боровая]}
+Vovtchansk: {lat: 50.29, lon: 36.94, stems: [Vovchansk, Вовчанськ, Волчанск]}
+Houliaïpole: {lat: 47.66, lon: 36.26, stems: [Huliaipole, Hulyaipole, Гуляйпол]}
+Orikhiv: {lat: 47.57, lon: 35.79, stems: [Orikhiv, Оріхів, Орехов]}
+Stepnohirsk: {lat: 47.58, lon: 35.52, stems: [Stepnohirsk, Степногірськ, Степногорск]}
+Velyka Novosilka: {lat: 47.84, lon: 36.83, stems: [Velyka Novosilka, Велика Новосілк, Великая Новоселк]}
+Kourakhove: {lat: 47.98, lon: 37.28, stems: [Kurakhove, Курахов]}
+Vouhledar: {lat: 47.78, lon: 37.25, stems: [Vuhledar, Вугледар, Угледар]}
+Bakhmout: {lat: 48.59, lon: 38.00, stems: [Bakhmut, Бахмут, Артемовск]}
+Avdiïvka: {lat: 48.14, lon: 37.75, stems: [Avdiivka, Авдіївк, Авдеевк]}
+Donetsk: {lat: 48.00, lon: 37.80, stems: [Donetsk, Донецьк, Донецк]}
+Louhansk: {lat: 48.57, lon: 39.31, stems: [Luhansk, Луганськ, Луганск]}
+Horlivka: {lat: 48.30, lon: 38.05, stems: [Horlivka, Горлівк, Горловк]}
+Marioupol: {lat: 47.10, lon: 37.55, stems: [Mariupol, Маріупол, Мариупол]}
+Melitopol: {lat: 46.85, lon: 35.37, stems: [Melitopol, Мелітопол, Мелитопол]}
+Berdiansk: {lat: 46.76, lon: 36.79, stems: [Berdiansk, Бердянськ, Бердянск]}
+Nova Kakhovka: {lat: 46.75, lon: 33.37, stems: [Nova Kakhovka, Нова Каховк, Новая Каховк]}
+Enerhodar: {lat: 47.50, lon: 34.66, stems: [Enerhodar, Енергодар, Энергодар]}
+Sébastopol: {lat: 44.62, lon: 33.52, stems: [Sevastopol, Севастопол]}
+Crimée: {lat: 45.30, lon: 34.40, stems: [Crimea, Крим, Крым]}
+Belgorod: {lat: 50.60, lon: 36.59, stems: [Belgorod, Бєлгород, Белгород]}
+Koursk: {lat: 51.73, lon: 36.19, stems: [Kursk, Курськ, Курск]}
+Briansk: {lat: 53.24, lon: 34.36, stems: [Bryansk, Брянськ, Брянск]}
+Moscou: {lat: 55.76, lon: 37.62, stems: [Moscow, Москв]}
+Novorossiïsk: {lat: 44.72, lon: 37.77, stems: [Novorossiysk, Новоросійськ, Новороссийск]}
+Touapsé: {lat: 44.10, lon: 39.07, stems: [Tuapse, Туапсе]}
+Engels: {lat: 51.50, lon: 46.12, stems: [Engels, Енгельс, Энгельс]}
