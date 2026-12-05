@@ -135,7 +135,11 @@ L'utilisateur a choisi B. Les anti-objectifs de la section 2 servent de garde-fo
 | **Aide** | Globe tourné vers l'ouest : arcs des donateurs vers Kyiv, épaisseur = montant alloué jusqu'à la date de la frise | Classement des donateurs (militaire, financier, humanitaire, % du PIB), séries mensuelles, mode d'acquisition des armes, matériel lourd |
 | **Hybride** | Europe : incidents en points pulsants par catégorie | Matrice pays × catégorie, liste filtrable |
 | **Pertes** | Scène en retrait (assombrie) | Graphiques actuels, toutes sources séparées |
+| **Drones** (onglet du panneau Frappes) | comme Frappes | Production annoncée et guide (page Drones actuelle) |
 | **Diplomatie** | Capitales des acteurs en points, intensité = nombre de déclarations | Matrice acteur × thème, frise, liste (vue géopolitique actuelle) |
+
+Les revendications russes non vérifiées et zones d'infiltration de l'ISW (page Carte actuelle) deviennent une
+couche activable de la lentille Front. *Choix du concepteur : aucune fonction actuelle n'est perdue.*
 
 Le fil OSINT est une **couche transversale** : on peut l'activer dans toute lentille. Ses lieux s'allument et un clic
 ouvre l'item ; ses filtres actuels sont conservés dans le panneau.
@@ -187,13 +191,19 @@ déjà ou va exister :
    répertoire des zones de lancement associe chaque zone à un point de départ approximatif (centre de région,
    point en mer). Historique : relecture du canal (environ 1 h en tâche de fond).
 3. **Forces par bataille** : `data/battles/forces.yaml`, saisie datée et sourcée.
-   - Champs : bataille, camp, désignation, type, échelon, secteur, date de début, date de fin (ou en cours), URL de
-     la source, confiance (confirmée / probable / signalée).
+   - Champs : bataille, camp, désignation, type, échelon, **point d'ancrage indicatif** lon/lat dans la zone
+     (« nord de Kostiantynivka »), date de début, date de fin (ou en cours), URL de la source, confiance
+     (confirmée / probable / signalée).
+   - *Choix du concepteur : un point d'ancrage plutôt que des sous-secteurs dessinés, pour ne pas avoir à tracer
+     et maintenir des formes.*
+   - Ce fichier **remplace** `data/forces/units.yaml` (vide aujourd'hui), et le collecteur `forces.py` est adapté.
    - Fusion à l'affichage avec les unités relevées automatiquement dans le fil OSINT, marquées « signalée ».
    - **Qui remplit ce fichier et à partir de quoi : question ouverte (section 7).**
-4. **Chiffres du bandeau d'indicateurs** : petit fichier `summary.json` pré-calculé, pour que la première image
+4. **Aide par donateur et par mois** : extraction supplémentaire de `data_explorer.csv` (déjà téléchargé) pour que
+   l'épaisseur des arcs suive la frise (cumul alloué à la date). *Choix du concepteur.*
+5. **Chiffres du bandeau d'indicateurs** : petit fichier `summary.json` pré-calculé, pour que la première image
    n'attende pas tous les fichiers.
-5. Existant à afficher, déjà collecté : énergie (`energy/*.json`), aide (`aid/kiel.json`), alertes, feux, hybride,
+6. Existant à afficher, déjà collecté : énergie (`energy/*.json`), aide (`aid/kiel.json`), alertes, feux, hybride,
    localités, batailles.
 
 ### 5.6 Organisation du code web
@@ -214,9 +224,21 @@ déjà ou va exister :
   - partage d'URL ;
   - absence d'erreur console ;
   - repli 2D.
-- Mesure de performance (temps de première image, images par seconde) sur l'environnement de test, avec un seuil
-  qui fait échouer la CI.
+- Performance : la CI (sans carte graphique, WebGL logiciel) bloque sur le **temps de première image**, le **poids
+  du code** et le **poids des données** chargées par lentille ; les images par seconde se mesurent à la main sur un
+  portable et un téléphone réels à chaque jalon. Les tests Playwright, absents de la CI aujourd'hui, y sont ajoutés.
+  *Choix du concepteur.*
 - Pipeline : tests des nouveaux calculs (images du front, zones de lancement, forces), validation par schéma.
+
+### 5.8 Coexistence avec le site actuel
+
+Dès le jalon 1, la scène devient la page d'accueil. Les anciennes pages restent accessibles à leurs adresses
+(`#/frappes`, `#/pertes`…) via un lien « vues classiques », jusqu'à l'étape 6 où elles disparaissent une fois
+leur contenu repris dans les lentilles. Le routeur distingue les deux formes d'adresse (`#/page` ancien,
+`#lens=…` nouveau). *Choix du concepteur.*
+
+Périodes sans données (front avant le 03/04/2022, alertes par région avant le 05/09/2026, fichiers non encore
+produits en CI) : la frise les grise et la couche affiche « pas de données à cette date ».
 
 ## 6. Ce qui est laissé au constructeur
 
