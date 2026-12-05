@@ -174,3 +174,29 @@ def test_without_oblasts_whole_outline_is_kept(tmp_path):
     FrontFramesCollector().collect(Context(data_dir=tmp_path, today=date(2026, 12, 6), sources={}, fetch=None))
     f = json.loads((tmp_path / "front/frames/w/2026-11-29.json").read_text())
     assert ml(f["frontline"]).length > 4 * 1.6 * 0.9
+
+
+def left_of(a, b, d=0.01):
+    """Point à gauche du milieu du segment a→b (le sens de parcours compte)."""
+    mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    n = (dx * dx + dy * dy) ** 0.5
+    return mx - dy / n * d, my + dx / n * d
+
+
+def test_frontline_has_occupied_territory_on_its_left(tmp_path):
+    """La scène dessine un dégradé du côté occupé (décalage de ligne à gauche) : le sens de la ligne est fixé,
+    quel que soit le sens des anneaux dans la source (ici un anneau horaire et un trou)."""
+    cw = {"type": "Polygon", "coordinates": [list(reversed(BIG["coordinates"][0])),
+                                             [[37.5, 48.4], [37.5, 48.6], [37.7, 48.6], [37.7, 48.4], [37.5, 48.4]]]}
+    run(tmp_path, {"2026-11-29": [cw], "2026-12-06": [BIG]})
+    occ = shape(cw)
+    for path in ("front/frames/w/2026-11-29.json", "front/frames/w/2026-12-06.json"):
+        f = json.loads((tmp_path / path).read_text())
+        segs = [(a, b) for g in f["frontline"] for a, b in zip(g, g[1:], strict=False)]
+        assert segs
+        inside = sum(shape({"type": "Point", "coordinates": left_of(a, b)}).within(occ) for a, b in segs)
+        assert inside == len(segs), path
+    b = json.loads((tmp_path / "front/frames/b/kostiantynivka.json").read_text())
+    segs = [(p, q) for g in b["frames"][0]["frontline"] for p, q in zip(g, g[1:], strict=False)]
+    assert segs and all(shape({"type": "Point", "coordinates": left_of(p, q, 0.002)}).within(occ) for p, q in segs)
