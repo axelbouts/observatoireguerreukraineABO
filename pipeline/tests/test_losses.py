@@ -6,6 +6,7 @@ import pytest
 import yaml
 
 from pipeline.collectors.losses import (
+    DronesProductionCollector,
     MediazonaCollector,
     OryxCollector,
     StatementsCollector,
@@ -181,3 +182,13 @@ def test_statements_reject_non_https_source(tmp_path):
          "source": {"name": "x", "url": "javascript:alert(1)"}}]}))
     paths = StatementsCollector().collect(ctx(tmp_path, None))
     assert validate_files(tmp_path, [str(paths[0].relative_to(tmp_path))])
+
+
+def test_drones_production_yaml_in_repo_is_valid(tmp_path):
+    import shutil
+    (tmp_path / "drones").mkdir()
+    shutil.copy(Path(__file__).parents[2] / "data" / "drones" / "production.yaml", tmp_path / "drones")
+    c = DronesProductionCollector()
+    paths = c.collect(ctx(tmp_path, None))
+    assert c.name == "drones_production" and c.data_date
+    assert_valid(tmp_path, paths)

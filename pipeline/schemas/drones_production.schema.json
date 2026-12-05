@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Production de drones annoncée (saisie manuelle sourcée)",
+  "type": "object",
+  "required": ["items"],
+  "properties": {
+    "items": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["date", "declared_by", "about", "kind", "quantity", "unit", "source"],
+      "properties": {
+        "date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "declared_by": {"type": "string", "pattern": "^(UA|RU|independent|other:[A-Z]{2})$"},
+        "about": {"enum": ["RU", "UA"]},
+        "kind": {"enum": ["production", "capacity", "plan", "deliveries"]},
+        "quantity": {"type": "integer", "minimum": 0},
+        "unit": {"type": "string", "maxLength": 120},
+        "note": {"type": "string", "maxLength": 400},
+        "source": {"type": "object", "required": ["name", "url"], "additionalProperties": false,
+                   "properties": {"name": {"type": "string", "maxLength": 200},
+                                  "url": {"type": "string", "pattern": "^https://"}}}}}}
+  }
+}

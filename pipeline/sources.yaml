@@ -87,3 +87,13 @@ ualosses:
   urls:
     site: https://ualosses.org/en/soldiers/
   hosts: [ualosses.org]
+
+ru_mod:
+  enabled: true
+  kind: strikes
+  name: Министерство обороны РФ (Telegram @mod_russia)
+  declared_by: RU
+  urls:
+    site: https://t.me/mod_russia
+    feed: https://t.me/s/mod_russia
+  hosts: [t.me]

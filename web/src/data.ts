@@ -20,3 +20,10 @@ export async function loadJSON<T>(path: string): Promise<T | null> {
   if ((res.headers.get("content-type") ?? "").includes("text/html")) return null;
   return (await res.json()) as T;
 }
+
+/** Charge un fichier texte de /data (Markdown éditorial). null si absent. */
+export async function loadText(path: string): Promise<string | null> {
+  const res = await fetch(`${import.meta.env.BASE_URL}data/${path}`);
+  if (!res.ok || (res.headers.get("content-type") ?? "").includes("text/html")) return null;
+  return res.text();
+}

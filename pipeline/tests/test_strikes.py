@@ -8,10 +8,10 @@ import pytest
 from pipeline.collectors.strikes_airforce import (
     AirforceCollector,
     merge_days,
-    parse_channel_page,
     parse_report,
 )
 from pipeline.core import Context
+from pipeline.telegram import parse_channel_page
 
 FIX = Path(__file__).parent / "fixtures"
 SCHEMAS = Path(__file__).parents[1] / "schemas"

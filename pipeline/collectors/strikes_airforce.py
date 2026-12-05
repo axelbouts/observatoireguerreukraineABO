@@ -5,16 +5,15 @@ Lecture via la prévisualisation web t.me/s/<canal> : pas de compte, pas d'API. 
 """
 from __future__ import annotations
 
-import html
 import json
 import logging
 import re
-import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from pipeline.core import Context, source_ref, write_json_atomic
+from pipeline.telegram import crawl_channel, plain
 
 log = logging.getLogger(__name__)
 
@@ -41,27 +40,7 @@ def _n(token: str) -> int:
     return NUM_WORDS[token] if token in NUM_WORDS else int(re.match(r"\d+", token).group())
 
 
-def _plain(fragment: str) -> str:
-    text = re.sub(r"<br\s*/?>", "\n", fragment)
-    text = re.sub(r"<[^>]+>", "", text)
-    return html.unescape(text).strip()
-
-
-def parse_channel_page(page: str, channel: str) -> list[dict[str, Any]]:
-    chunks = page.split('data-post="')[1:]
-    if not chunks:
-        raise ValueError("page Telegram sans messages : format probablement changé")
-    posts = []
-    for chunk in chunks:
-        m_id = re.match(rf"{re.escape(channel)}/(\d+)\"", chunk)
-        m_text = re.search(r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', chunk, re.S)
-        m_time = re.search(r'<time datetime="([^"]+)"', chunk)
-        if not (m_id and m_time):
-            continue
-        pid = int(m_id.group(1))
-        posts.append({"id": pid, "datetime": m_time.group(1), "url": f"https://t.me/{channel}/{pid}",
-                      "text": _plain(m_text.group(1)) if m_text else ""})
-    return posts
+_plain = plain
 
 
 def _report_date(text: str, posted: datetime) -> date:
@@ -146,14 +125,7 @@ def merge_days(existing: list[dict[str, Any]], new: list[dict[str, Any]]) -> lis
 
 
 class AirforceCollector:
-    """Parcourt le canal par pages (t.me/s/<canal>?before=<id>) avec un budget de pages par exécution.
-
-    État persistant (dans daily.json) :
-    - newest_post_id : tout ce qui est au-dessus a été vu ; n'avance que lorsque la remontée l'a rejoint ;
-    - gaps : intervalles [before, stop] restant à parcourir (panne plus longue que le budget) ;
-    - oldest_post_id / backfill_complete : progression de l'historique.
-    L'état est écrit même si une page échoue en cours de route.
-    """
+    """Bilans de l'armée de l'air : canal parcouru par pipeline.telegram.crawl_channel (état dans daily.json)."""
 
     name = "strikes_airforce"
 
@@ -164,8 +136,6 @@ class AirforceCollector:
 
     def collect(self, ctx: Context) -> list[Path]:
         src = ctx.sources["airforce_ua"]
-        feed = src["urls"]["feed"]
-        channel = feed.rstrip("/").rsplit("/", 1)[-1]
         path = ctx.data_dir / "strikes" / "daily.json"
         state = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
         st = {
@@ -175,62 +145,9 @@ class AirforceCollector:
             "gaps": [list(g) for g in state.get("gaps", [])],
         }
         reports: list[dict[str, Any]] = []
-        budget = [self.max_pages]
-
-        def crawl(before: int | None, stop_at: int) -> tuple[int | None, bool]:
-            """Descend depuis `before` jusqu'à stop_at (exclu). Retourne (plus petit id vu, terminé)."""
-            lowest = None
-            while budget[0] > 0:
-                budget[0] -= 1
-                url = feed if before is None else f"{feed}?before={before}"
-                try:
-                    posts = parse_channel_page(ctx.fetch(url).decode("utf-8"), channel)
-                except ValueError:
-                    if before is None:
-                        raise  # la page d'accueil du canal doit toujours contenir des messages
-                    return lowest, True  # page vide : début du canal atteint
-                if self.delay:
-                    time.sleep(self.delay)
-                for p in posts:
-                    if p["id"] > stop_at:
-                        try:
-                            r = parse_report(p)
-                        except Exception as exc:  # un message anormal ne bloque jamais la collecte
-                            log.warning("message %s ignoré : %s", p["url"], exc)
-                            continue
-                        if r:
-                            reports.append(r)
-                before = min(p["id"] for p in posts)
-                lowest = before if lowest is None else min(lowest, before)
-                too_old = datetime.fromisoformat(posts[0]["datetime"]).date() < WAR_START
-                if before <= stop_at + 1 or too_old:
-                    return lowest, True
-            return lowest, False
-
         try:
-            # 1) nouveaux messages, depuis le haut jusqu'au dernier id déjà vu
-            prev_newest = st["newest"]
-            top = parse_channel_page(ctx.fetch(feed).decode("utf-8"), channel)
-            top_id = max(p["id"] for p in top)
-            budget[0] += 1  # la page d'accueil est relue par crawl : ne la compter qu'une fois
-            lowest, reached = crawl(None, prev_newest)
-            if not reached and lowest is not None and prev_newest:
-                st["gaps"].insert(0, [lowest, prev_newest])
-            st["newest"] = max(prev_newest, top_id)
-            if st["oldest"] is None:
-                st["oldest"] = lowest
-            # 2) trous laissés par une panne, en priorité sur l'historique
-            while st["gaps"] and budget[0] > 0:
-                before, stop = st["gaps"][0]
-                low, reached = crawl(before, stop)
-                if reached:
-                    st["gaps"].pop(0)
-                elif low is not None:
-                    st["gaps"][0] = [low, stop]
-            # 3) historique, par lots
-            if not st["done"] and budget[0] > 0 and st["oldest"]:
-                low, st["done"] = crawl(st["oldest"], 0)
-                st["oldest"] = min(st["oldest"], low) if low else st["oldest"]
+            crawl_channel(ctx.fetch, src["urls"]["feed"], st, parse_report, reports,
+                          max_pages=self.max_pages, delay=self.delay, backfill_until=WAR_START)
         finally:
             days = merge_days(state.get("days", []), reports)
             write_json_atomic(path, {

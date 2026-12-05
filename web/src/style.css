@@ -75,3 +75,10 @@ main { min-height: calc(100vh - 80px); }
 @media (max-width: 800px) { .two-col.eq { grid-template-columns: 1fr; } }
 .filters select { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: .3rem .5rem; }
 .filters label { align-self: center; font-size: .85rem; }
+
+/* Drones : contenu éditorial */
+.md { margin-top: 2rem; border-top: 1px solid var(--line); padding-top: 1rem; line-height: 1.55; font-size: .92rem; max-width: 900px; }
+.md h3 { font-size: 1.05rem; margin: 1.4rem 0 .5rem; }
+.md ul { padding-left: 1.2rem; } .md li { margin: .3rem 0; }
+.md a { color: var(--accent); }
+code { background: #222832; padding: 0 .3rem; border-radius: 4px; }

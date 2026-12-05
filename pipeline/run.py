@@ -9,6 +9,7 @@ from pathlib import Path
 from pipeline.collectors.front_deepstate import DeepStateCollector
 from pipeline.collectors.front_isw import IswCollector
 from pipeline.collectors.losses import (
+    DronesProductionCollector,
     MediazonaCollector,
     OryxCollector,
     StatementsCollector,
@@ -16,6 +17,7 @@ from pipeline.collectors.losses import (
     UaLossesCollector,
 )
 from pipeline.collectors.strikes_airforce import AirforceCollector
+from pipeline.collectors.strikes_ru_mod import RuModDronesCollector
 from pipeline.core import Collector, Context, load_sources, run_all
 from pipeline.geo.weekly import WeeklyFront
 from pipeline.net import allowed_hosts_from, make_fetch
@@ -27,6 +29,7 @@ REGISTRY: list[tuple[str, type]] = [
     ("deepstate", DeepStateCollector),
     ("isw", IswCollector),
     ("airforce_ua", AirforceCollector),
+    ("ru_mod", RuModDronesCollector),
     ("ua_gs", UaGsCollector),
     ("oryx", OryxCollector),
     ("mediazona", MediazonaCollector),
@@ -36,7 +39,7 @@ REGISTRY: list[tuple[str, type]] = [
 
 def build_collectors(sources: dict) -> list[Collector]:
     collectors: list[Collector] = [cls() for key, cls in REGISTRY if key in sources]
-    return collectors + [WeeklyFront(), StatementsCollector()]
+    return collectors + [WeeklyFront(), StatementsCollector(), DronesProductionCollector()]
 
 
 def make_context(data_dir: Path, sources: dict) -> Context:

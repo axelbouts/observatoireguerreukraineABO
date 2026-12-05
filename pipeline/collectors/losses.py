@@ -190,23 +190,29 @@ class UaLossesCollector(_CounterCollector):
         return {"date": today.isoformat(), **parse_ualosses(page)}
 
 
-# --- Déclarations officielles et bilans civils (saisie manuelle) --------------
+# --- Saisies manuelles (YAML édité à la main -> JSON validé par schéma) --------
 
-class StatementsCollector:
-    """data/losses/statements.yaml (édité à la main) -> statements.json validé par schéma."""
+class ManualYamlCollector:
+    """Convertit un YAML saisi à la main (`items`, triés par date décroissante) en JSON validé."""
 
-    name = "losses_statements"
-    data_date: str | None = None
+    def __init__(self, name: str, yaml_rel: str, json_rel: str):
+        self.name, self.yaml_rel, self.json_rel = name, yaml_rel, json_rel
+        self.data_date: str | None = None
 
     def collect(self, ctx: Context) -> list[Path]:
-        src = ctx.data_dir / "losses" / "statements.yaml"
+        src = ctx.data_dir / self.yaml_rel
         raw = yaml.safe_load(src.read_text(encoding="utf-8")) if src.exists() else {}
-        items = []
-        for it in (raw or {}).get("items") or []:
-            it = {**it, "date": str(it["date"])}
-            items.append(it)
+        items = [{**it, "date": str(it["date"])} for it in (raw or {}).get("items") or []]
         items.sort(key=lambda i: i["date"], reverse=True)
         self.data_date = items[0]["date"] if items else None
-        path = ctx.data_dir / "losses" / "statements.json"
+        path = ctx.data_dir / self.json_rel
         write_json_atomic(path, {"items": items})
         return [path]
+
+
+def StatementsCollector() -> ManualYamlCollector:  # noqa: N802 — fabrique au nom historique
+    return ManualYamlCollector("losses_statements", "losses/statements.yaml", "losses/statements.json")
+
+
+def DronesProductionCollector() -> ManualYamlCollector:  # noqa: N802
+    return ManualYamlCollector("drones_production", "drones/production.yaml", "drones/production.json")
