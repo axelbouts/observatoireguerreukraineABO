@@ -3,8 +3,16 @@
 Outil personnel de suivi quotidien de la guerre russo-ukrainienne. Site statique alimenté
 chaque jour par un pipeline de collecte en sources ouvertes.
 
-Modules : carte hebdomadaire du front (+ panneau « forces et activité » par secteur, couche OSINT) · frappes ·
-fil OSINT · pertes · géopolitique · drones (voir `docs/superpowers/specs/2026-12-05-observatoire-ukraine-design.md`).
+**Accueil : jumeau numérique 3D** (globe → théâtre → bataille, voir
+`docs/superpowers/specs/2026-12-05-jumeau-numerique-3d-design.md`). Une frise temporelle (24/02/2022 → aujourd'hui,
+lecture animée) pilote la scène ; l'adresse porte toute la vue (`#lens=front&t=2026-11-30&battle=kostiantynivka`)
+et se partage telle quelle. Jalon 1 : lentille **Front** et **mode bataille** (front animé semaine par semaine,
+localités clés, forces en présence, chronologie, encadré « revendiqué / mesuré »). Sans WebGL2 : repli 2D
+(`?mode=2d` pour le forcer).
+
+Les **vues classiques** restent accessibles (lien « vues classiques », adresses `#/page`) jusqu'à ce que leur contenu
+soit repris dans les lentilles : synthèse, carte, batailles, frappes, OSINT, pertes, géopolitique, guerre hybride,
+drones.
 
 ## Principes
 
@@ -28,7 +36,9 @@ fil OSINT · pertes · géopolitique · drones (voir `docs/superpowers/specs/202
 | Production de drones annoncée | saisie manuelle `data/drones/production.yaml` | selon la source |
 | Fil OSINT | RSS Kyiv Independent, Ukrainska Pravda, Meduza, Bellingcat ; Telegram DeepState, Rybar | camp de la source |
 | Déclarations des États | GOV.UK, Conseil de l'UE, MID russe (flux officiels) ; GDELT ; fil OSINT ; frise `data/geopolitics/highlights.yaml` | officiel ou presse |
-| Unités par secteur | relevé automatique dans le fil OSINT + saisie `data/forces/units.yaml` | estimation |
+| Unités citées par secteur | relevé automatique dans le fil OSINT | estimation |
+| Forces en présence par bataille | saisie sourcée `data/battles/forces.yaml` + relevé OSINT (« signalée ») | camp de la source |
+| Relief 3D | AWS Terrain Tiles (Terrarium, données ouvertes, sans clé) | — |
 | Régions visées (alertes en temps réel) | Armée de l'air ukrainienne, @kpszsu ; contours des oblasts : OpenStreetMap (ODbL) | Ukraine |
 | Grandes batailles | zones et localités clés `data/battles/battles.yaml` × carte DeepStateMap | indépendant |
 | Localités changeant de mains | OpenStreetMap (Overpass, cache 90 j `data/geo/settlements.json`) × DeepStateMap | indépendant |
@@ -40,7 +50,7 @@ fil OSINT · pertes · géopolitique · drones (voir `docs/superpowers/specs/202
 ```
 pipeline/        collecteurs Python (python -m pipeline.run), liste blanche : pipeline/sources.yaml
 data/            JSON produits et commités chaque jour (l'historique = git)
-web/             site Vite + TypeScript + MapLibre + uPlot
+web/             site Vite + TypeScript + MapLibre + deck.gl + uPlot (src/twin : scène 3D)
 .github/workflows/  daily.yml (collecte 05:17 UTC) · deploy.yml (Pages) · ci.yml
 ```
 
@@ -67,3 +77,21 @@ Tests : `.venv/bin/pytest` · `cd web && npm test` · `cd web && npx playwright 
 3. L'enregistrer dans `REGISTRY` (`pipeline/run.py`) et la règle de validation dans `pipeline/validate.py`.
 
 Les secteurs de la carte sont des polygones éditables dans `data/forces/sectors.geojson`.
+
+## Forces en présence (`data/battles/forces.yaml`)
+
+Une entrée par unité et par présence : bataille, camp, désignation, type, échelon, **point d'ancrage indicatif**
+(un secteur, jamais une position précise), dates de début et de fin, déclarant, lien vers la source lue, confiance :
+
+- **confirmée** : plusieurs sources indépendantes (idéalement des deux camps) ou l'unité elle-même ;
+- **probable** : une source sérieuse (état-major, DeepState, ministère) ;
+- **signalée** : mention isolée ou relevé automatique (symbole en pointillés).
+
+Le pipeline refuse une entrée incomplète, une ancre hors de la zone de la bataille ou une fin avant le début.
+Les localités de `battles.yaml` acceptent des `aliases` (UA, RU, translittérations) pour le relevé OSINT.
+
+## Budgets de performance (CI)
+
+Code de la scène ≤ 800 Ko gzip (`npm run budget`) ; données de la lentille Front ≤ 1,5 Mo et mode bataille ≤ +1 Mo
+compressés ; première image ≤ 6 s en WebGL logiciel (test Playwright `@budget`, sur les vraies données). La fluidité
+(cible 60 i/s portable, 30 i/s téléphone) se mesure à la main.

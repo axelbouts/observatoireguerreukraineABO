@@ -267,3 +267,19 @@ Ordre proposé :
   probable : une source sérieuse ; signalée : mention isolée ou relevé automatique). Les unités russes viennent
   surtout de sources ukrainiennes : l'interface l'indique. L'utilisateur corrige au besoin.
 - Statut : conception validée le 05/12/2026.
+
+## 8. Jalon 1 — livré le 05/12/2026
+
+Plan : `docs/superpowers/plans/2026-12-05-jumeau-3d-jalon-1.md`. Livré : scène (globe, relief), état dans l'URL,
+frise, lentille Front, mode bataille sur Kostiantynivka (13 unités saisies, 7 UA / 6 RU), repli 2D, parcours e2e et
+budgets en CI. Mesures (données réelles, WebGL logiciel) : lentille Front 74 Ko compressés, bataille +46 Ko,
+première image 1,8 s, code de la scène 551 Ko gzip.
+
+Écarts assumés :
+- deck.gl 9.4 ne gère pas encore MapLibre 6 : petite adaptation (`shimTransform`) à retirer à la prochaine version.
+- En mode bataille, les couches sont dessinées par-dessus le relief, sans extrusion (le relief les masquait).
+- Zone grise en gris translucide plutôt qu'hachurée ; courbe de la bataille en SVG plutôt qu'uPlot.
+- Hors bataille, le relief est désactivé (invisible à cette échelle, coûteux en tuiles).
+- Forces sourcées uniquement par Telegram (état-major UA, DeepState, ministère russe) : la presse n'était pas
+  joignable depuis l'environnement de construction. Les unités russes viennent ici de sources russes ; l'interface
+  affiche le décompte réel par déclarant.
