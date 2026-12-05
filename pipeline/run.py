@@ -8,6 +8,7 @@ from pathlib import Path
 
 from pipeline.collectors.front_deepstate import DeepStateCollector
 from pipeline.collectors.front_isw import IswCollector
+from pipeline.collectors.strikes_airforce import AirforceCollector
 from pipeline.core import Collector, Context, load_sources, run_all
 from pipeline.geo.weekly import WeeklyFront
 from pipeline.net import allowed_hosts_from, make_fetch
@@ -18,6 +19,7 @@ SOURCES_PATH = Path(__file__).with_name("sources.yaml")
 REGISTRY: list[tuple[str, type]] = [
     ("deepstate", DeepStateCollector),
     ("isw", IswCollector),
+    ("airforce_ua", AirforceCollector),
 ]
 
 
