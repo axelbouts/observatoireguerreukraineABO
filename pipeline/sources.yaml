@@ -226,6 +226,19 @@ hybrid_err:
   urls: {site: https://news.err.ee, feed: https://news.err.ee/rss}
   hosts: [news.err.ee]
 
+# --- Brouillage GNSS (GPS) mesuré : GPSJam.org, fichiers quotidiens par cellule H3 (servis en gzip) ---
+gpsjam:
+  enabled: true
+  kind: gnss
+  name: GPSJam.org (John Wiseman), à partir des données ADS-B Exchange
+  declared_by: independent
+  urls:
+    site: https://gpsjam.org
+    manifest: https://gpsjam.org/data/manifest.csv
+    day: "https://gpsjam.org/data/{date}-h3_4.csv"
+    upstream: https://www.adsbexchange.com
+  hosts: [gpsjam.org]
+
 # --- Feux détectés par satellite (NASA FIRMS, fichiers publics sans clé, fenêtre glissante de 48 h) ---
 firms:
   enabled: true

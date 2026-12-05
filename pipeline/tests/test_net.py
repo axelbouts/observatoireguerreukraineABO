@@ -1,3 +1,5 @@
+import gzip
+
 import httpx
 import pytest
 
@@ -52,6 +54,13 @@ def test_http_error_status_rejected():
     f = make_fetch({"a.org"}, transport=transport({"https://a.org/x": (500, {}, b"")}))
     with pytest.raises(FetchError, match="500"):
         f("https://a.org/x")
+
+
+def test_gzip_content_encoding_decoded():
+    # GPSJam sert ses CSV avec Content-Encoding: gzip : fetch renvoie le texte décodé.
+    routes = {"https://a.org/d.csv": (200, {"content-encoding": "gzip"}, gzip.compress(b"hex,good\n"))}
+    f = make_fetch({"a.org"}, transport=transport(routes))
+    assert f("https://a.org/d.csv") == b"hex,good\n"
 
 
 def test_allowed_hosts_from_sources():

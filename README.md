@@ -44,6 +44,7 @@ drones.
 | Localités changeant de mains | OpenStreetMap (Overpass, cache 90 j `data/geo/settlements.json`) × DeepStateMap | indépendant |
 | Feux détectés par satellite | NASA FIRMS, VIIRS 48 h (fichiers publics sans clé) | indépendant |
 | Guerre hybride en Europe | The Record, EUvsDisinfo, Notes from Poland, ERR ; fils OSINT et géopolitique ; saisie `data/hybrid/incidents.yaml` | camp de la source |
+| Brouillage GNSS (GPS) mesuré en Europe | [GPSJam.org](https://gpsjam.org) (John Wiseman), à partir des données [ADS-B Exchange](https://www.adsbexchange.com) | indépendant |
 
 ## Architecture
 
@@ -128,6 +129,31 @@ simple peut, rarement, enchaîner deux faits voisins. Le 5 décembre 2026, sur 1
 OSINT et géopolitique), deux incidents ont été retenus, tous deux jugés corrects : un incident informatique à
 l'Institut national de santé publique polonais (The Record) et le faux verbatim Macron–Burnham diffusé par les médias
 pro-Kremlin (2 articles de Meduza, attribué officiellement par Paris et Londres).
+
+## Brouillage GPS mesuré (`data/hybrid/gnss_*.json`)
+
+Source : [GPSJam.org](https://gpsjam.org) (John Wiseman), qui agrège chaque jour les messages ADS-B reçus par
+[ADS-B Exchange](https://www.adsbexchange.com). Pour chaque cellule H3 de résolution 4 (~1 770 km²), GPSJam publie le
+nombre d'avions dont l'ADS-B indique une navigation satellite de bonne qualité et dégradée
+(`https://gpsjam.org/data/<date>-h3_4.csv`, liste des jours dans `manifest.csv`).
+
+- **Classement** (celui de GPSJam) sur la part d'avions dégradés : faible < 2 %, **moyen** 2-10 %, **fort** > 10 %.
+  Les cellules vues par moins de 5 avions sont ignorées.
+- **Zones** (polygones approximatifs dans `pipeline/collectors/gnss.py`, une cellule compte dans la zone qui contient son
+  centre) : Baltique (Kaliningrad, pays baltes, sud de la Finlande, mer Baltique), Pologne, Mer Noire / Roumanie /
+  Moldavie (avec le nord de la Bulgarie, la côte sud de l'Ukraine et la Crimée ; côte russe du Caucase exclue),
+  Finlande–Laponie / Norvège nord, Méditerranée orientale (Chypre, Levant, en comparaison), et Europe (total) =
+  emprise 25° O – 45° E, 34° N – 72° N (ouest de la Russie, Ukraine et Turquie compris).
+- `gnss_daily.json` : par jour depuis le 24/02/2022 et par zone, cellules fortes, moyennes et part des fortes parmi les
+  cellules observées. `gnss_latest.json` : contours des cellules moyennes et fortes du dernier jour (carte).
+- **Rattrapage progressif** : au plus 150 jours manquants par collecte, du plus récent au plus ancien ; le dernier jour
+  est relu à chaque fois ; les jours marqués « suspect » par GPSJam sont ignorés (et retirés s'ils le deviennent).
+
+**Limites** : c'est l'effet mesuré (navigation dégradée signalée par les avions), pas une attribution ni une
+localisation de l'émetteur, qui peut être à des centaines de kilomètres. Seules les zones survolées par des avions
+équipés et captés par ADS-B Exchange sont mesurées : le nombre de cellules dépend aussi du trafic (saison, espaces
+aériens fermés) et de la couverture des récepteurs. Une panne de récepteur ou de satellite peut produire des faux
+positifs ponctuels.
 
 ## Budgets de performance (CI)
 

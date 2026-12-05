@@ -26,6 +26,8 @@ RULES = [
     ("forces/by_sector.json", "forces.schema.json"),
     ("battles/battles.json", "battles.schema.json"),
     ("hybrid/incidents.json", "hybrid.schema.json"),
+    ("hybrid/gnss_daily.json", "gnss_daily.schema.json"),
+    ("hybrid/gnss_latest.json", "gnss_latest.schema.json"),
     ("firms/fires.json", "firms.schema.json"),
     ("front/localities.json", "localities.schema.json"),
     ("geo/settlements.json", "settlements.schema.json"),

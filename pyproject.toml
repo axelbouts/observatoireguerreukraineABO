@@ -9,6 +9,7 @@ dependencies = [
   "pyproj>=3.6",
   "jsonschema>=4.22",
   "PyYAML>=6.0",
+  "h3>=4.1",
 ]
 
 [project.optional-dependencies]
