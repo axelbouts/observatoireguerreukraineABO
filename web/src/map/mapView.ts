@@ -1,2 +1,133 @@
+import * as maplibregl from "maplibre-gl";
+import type { GeoJSONSource, MapLayerMouseEvent } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+// MapLibre 6 charge son worker depuis un fichier séparé : Vite le regroupe (avec ses dépendances) et donne son URL.
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import { loadJSON } from "../data";
+import { declaredByLabel, escapeHtml, fmt, fmtDate } from "../labels";
 import type { View } from "../router";
-export const mapView: View = (el) => { el.textContent = "Carte"; };
+import { LAYERS, LAYER_STYLE, type Layer } from "./layers";
+import { sectorPanelHtml } from "./sectorPanel";
+import type { FrontFC, Weekly } from "./types";
+import { weekIndex, weekLabel } from "./weekSlider";
+
+maplibregl.setWorkerUrl(workerUrl);
+
+const STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
+const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
+const ISW_LAYERS: Layer[] = ["claimed", "infiltration"];
+
+function legendHtml(): string {
+  return LAYERS.map((l) => {
+    const s = LAYER_STYLE[l];
+    const swatch = l === "occupied_outline"
+      ? `<i class="sw line" style="border-color:${s.color}"></i>`
+      : `<i class="sw" style="background:${s.color}"></i>`;
+    return `<label><input type="checkbox" data-layer="${l}" ${s.defaultOn ? "checked" : ""}/>${swatch}${s.label}</label>`;
+  }).join("");
+}
+
+export const mapView: View = async (el) => {
+  const [weekly, sectors, isw] = await Promise.all([
+    loadJSON<Weekly>("front/weekly.json"),
+    loadJSON<GeoJSON.FeatureCollection>("forces/sectors.geojson"),
+    loadJSON<FrontFC>("front/isw.geojson"),
+  ]);
+  const weeks = weekly ? weekIndex(weekly) : [];
+  if (!weeks.length) {
+    el.innerHTML = `<p class="empty">Aucun bilan hebdomadaire du front pour l'instant.</p>`;
+    return;
+  }
+  el.innerHTML = `
+    <div class="map-wrap">
+      <div id="map"></div>
+      <aside class="legend"><h2>Couches</h2>${legendHtml()}<div class="src" id="map-src"></div></aside>
+      <aside class="sector-panel" hidden></aside>
+      <div class="timebar">
+        <input type="range" min="0" max="${weeks.length - 1}" value="${weeks.length - 1}" aria-label="Semaine"/>
+        <span class="week-label"></span><span class="delta"></span>
+      </div>
+    </div>`;
+  const slider = el.querySelector<HTMLInputElement>(".timebar input")!;
+  const panel = el.querySelector<HTMLElement>(".sector-panel")!;
+  let idx = weeks.length - 1;
+  let openSector: string | null = null;
+
+  const map = new maplibregl.Map({
+    container: el.querySelector<HTMLElement>("#map")!,
+    style: STYLE_URL,
+    center: [35.8, 48.6],
+    zoom: 5.4,
+    attributionControl: { compact: true },
+  });
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+
+  const updateTexts = () => {
+    const w = weeks[idx];
+    el.querySelector(".week-label")!.textContent = `${weekLabel(w.week)} · snapshot du ${fmtDate(w.snapshot)}`;
+    el.querySelector(".delta")!.innerHTML = w.delta_km2
+      ? `<b class="ru">+${fmt(w.delta_km2.ru_gain)} km² Russie</b> / <b class="ua">+${fmt(w.delta_km2.ua_gain)} km² Ukraine</b> cette semaine · ${fmt(w.occupied_km2)} km² sous contrôle russe`
+      : `${fmt(w.occupied_km2)} km² sous contrôle russe`;
+    if (openSector) panel.innerHTML = sectorPanelHtml(openSector, weeks, idx);
+  };
+
+  let loadToken = 0;
+  const loadWeek = async () => {
+    const token = ++loadToken;
+    const fc = await loadJSON<FrontFC>(`front/daily/${weeks[idx].snapshot}.geojson`);
+    if (token !== loadToken || !fc) return;
+    (map.getSource("front") as GeoJSONSource | undefined)?.setData(fc);
+    const p = fc.features[0]?.properties;
+    const iswDate = isw?.features[0]?.properties.source_updated;
+    el.querySelector("#map-src")!.innerHTML =
+      (p ? `Front : <a href="${escapeHtml(p.source.url)}" rel="noopener noreferrer" target="_blank">${escapeHtml(p.source.name)}</a> (${declaredByLabel(p.declared_by)})` : "") +
+      (iswDate ? `<br/>ISW : état au ${fmtDate(iswDate)}` : "");
+  };
+
+  map.on("load", async () => {
+    map.addSource("front", { type: "geojson", data: EMPTY });
+    map.addSource("isw", { type: "geojson", data: isw ?? EMPTY });
+    map.addSource("sectors", { type: "geojson", data: sectors ?? EMPTY });
+    for (const l of LAYERS) {
+      const s = LAYER_STYLE[l];
+      const src = ISW_LAYERS.includes(l) ? "isw" : "front";
+      const vis = s.defaultOn ? "visible" : "none";
+      if (l === "occupied_outline") {
+        map.addLayer({ id: l, type: "line", source: "front", filter: ["==", ["get", "layer"], "occupied"],
+          layout: { visibility: vis }, paint: { "line-color": s.color, "line-width": 1.4 } });
+      } else {
+        map.addLayer({ id: l, type: "fill", source: src, filter: ["==", ["get", "layer"], l],
+          layout: { visibility: vis }, paint: { "fill-color": s.color, "fill-opacity": s.opacity } });
+      }
+    }
+    map.addLayer({ id: "sectors-fill", type: "fill", source: "sectors", paint: { "fill-color": "#ffffff", "fill-opacity": 0 } });
+    map.addLayer({ id: "sectors-line", type: "line", source: "sectors",
+      paint: { "line-color": "#e6e8eb", "line-opacity": 0.35, "line-dasharray": [2, 2], "line-width": 1 } });
+    map.on("click", "sectors-fill", (e: MapLayerMouseEvent) => {
+      openSector = String(e.features?.[0]?.properties?.name ?? "");
+      panel.hidden = false;
+      updateTexts();
+    });
+    map.on("mouseenter", "sectors-fill", () => (map.getCanvas().style.cursor = "pointer"));
+    map.on("mouseleave", "sectors-fill", () => (map.getCanvas().style.cursor = ""));
+    await loadWeek();
+  });
+
+  panel.addEventListener("click", (e) => {
+    if ((e.target as HTMLElement).closest(".close")) {
+      panel.hidden = true;
+      openSector = null;
+    }
+  });
+  el.querySelectorAll<HTMLInputElement>(".legend input").forEach((cb) =>
+    cb.addEventListener("change", () => {
+      if (map.getLayer(cb.dataset.layer!)) map.setLayoutProperty(cb.dataset.layer!, "visibility", cb.checked ? "visible" : "none");
+    }),
+  );
+  slider.addEventListener("input", () => {
+    idx = Number(slider.value);
+    updateTexts();
+  });
+  slider.addEventListener("change", loadWeek);
+  updateTexts();
+};

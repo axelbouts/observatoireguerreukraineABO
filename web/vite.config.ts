@@ -8,7 +8,7 @@ function copyData(): Plugin {
   return {
     name: "copy-data",
     buildStart() {
-      const src = resolve(import.meta.dirname, "../data");
+      const src = resolve(import.meta.dirname, process.env.DATA_DIR ?? "../data");
       const dst = resolve(import.meta.dirname, "public/data");
       rmSync(dst, { recursive: true, force: true });
       if (existsSync(src)) cpSync(src, dst, { recursive: true });

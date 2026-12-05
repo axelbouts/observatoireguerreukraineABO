@@ -15,5 +15,7 @@ export async function loadJSON<T>(path: string): Promise<T | null> {
   const res = await fetch(`${import.meta.env.BASE_URL}data/${path}`);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`HTTP ${res.status} pour ${path}`);
+  // Certains serveurs renvoient la page d'accueil (HTML, 200) pour un fichier absent.
+  if ((res.headers.get("content-type") ?? "").includes("text/html")) return null;
   return (await res.json()) as T;
 }
