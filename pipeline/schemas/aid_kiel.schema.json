@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Aide à l'Ukraine (Kiel Institute, Ukraine Support Tracker)",
+  "type": "object",
+  "required": ["source", "declared_by", "updated", "release", "unit", "donors", "monthly", "procurement", "weapons"],
+  "properties": {
+    "declared_by": {"const": "independent"},
+    "release": {"type": "object", "required": ["number", "period", "date", "label"]},
+    "donors": {"type": "array", "minItems": 1, "items": {"type": "object",
+      "required": ["iso", "name", "military", "financial", "humanitarian", "total", "pct_gdp", "last_month"]}},
+    "monthly": {"type": "array", "items": {"type": "object", "required": ["month", "military", "financial", "humanitarian"]}},
+    "weapons": {"type": "array", "items": {"type": "object", "required": ["donor", "category", "count", "value_eur", "list"]}}
+  }
+}

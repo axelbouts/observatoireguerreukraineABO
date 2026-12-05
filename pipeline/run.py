@@ -6,7 +6,9 @@ import logging
 from datetime import UTC, datetime
 from pathlib import Path
 
+from pipeline.collectors.aid import KielAidCollector
 from pipeline.collectors.battles import BattlesCollector
+from pipeline.collectors.energy import RussianOilStrikesCollector, UkrenergoCollector
 from pipeline.collectors.firms import FirmsCollector
 from pipeline.collectors.forces import ForcesCollector
 from pipeline.collectors.front_deepstate import DeepStateCollector
@@ -39,6 +41,8 @@ REGISTRY: list[tuple[str, type]] = [
     ("airforce_ua", AirforceCollector),
     ("ru_mod", RuModDronesCollector),
     ("firms", FirmsCollector),
+    ("ukrenergo", UkrenergoCollector),
+    ("kiel", KielAidCollector),
     ("ua_gs", UaGsCollector),
     ("oryx", OryxCollector),
     ("mediazona", MediazonaCollector),
@@ -50,7 +54,7 @@ def build_collectors(sources: dict) -> list[Collector]:
     collectors: list[Collector] = [cls() for key, cls in REGISTRY if key in sources]
     return collectors + [WeeklyFront(), LocalitiesCollector(), StatementsCollector(), DronesProductionCollector(),
                          OsintCollector(), GeopoliticsCollector(), GeoHighlightsCollector(), ForcesCollector(),
-                         BattlesCollector(), HybridCollector()]
+                         BattlesCollector(), HybridCollector(), RussianOilStrikesCollector()]
 
 
 def make_context(data_dir: Path, sources: dict) -> Context:

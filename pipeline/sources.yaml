@@ -248,3 +248,31 @@ overpass:
   declared_by: independent
   urls: {site: https://www.openstreetmap.org, api: https://overpass-api.de/api/interpreter}
   hosts: [overpass-api.de]
+
+# --- Guerre énergétique ---
+ukrenergo:
+  enabled: true
+  kind: energy
+  name: Ukrenergo (gestionnaire du réseau électrique ukrainien, Telegram)
+  declared_by: UA
+  urls: {site: https://t.me/s/Ukrenergo, feed: https://t.me/s/Ukrenergo}
+  hosts: [t.me]
+
+# --- Aide internationale à l'Ukraine (Kiel Institute, données publiées en CSV sur GitHub) ---
+kiel:
+  enabled: true
+  kind: aid
+  name: Kiel Institute, Ukraine Support Tracker
+  declared_by: independent
+  urls:
+    site: https://www.kielinstitut.de/research/topics/war-against-ukraine/ukraine-support-tracker/
+    data: https://raw.githubusercontent.com/ukrainesupporttrackerwebsite/ukraine-support-tracker/main/data/
+  hosts: [raw.githubusercontent.com]
+
+general_staff_ua:
+  enabled: true
+  kind: energy
+  name: État-major général des forces armées ukrainiennes (Telegram)
+  declared_by: UA
+  urls: {site: https://t.me/s/GeneralStaffZSU, feed: https://t.me/s/GeneralStaffZSU}
+  hosts: [t.me]

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Réseau électrique ukrainien : coupures et attaques (Ukrenergo)",
+  "type": "object",
+  "required": ["source", "declared_by", "updated", "state", "days"],
+  "properties": {
+    "declared_by": {"const": "UA"},
+    "days": {"type": "object", "propertyNames": {"pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+             "additionalProperties": {"type": "object",
+               "required": ["schedule", "attack", "emergency_oblasts", "deenergized_oblasts", "posts"],
+               "properties": {
+                 "schedule": {"type": ["object", "null"]},
+                 "attack": {"type": "boolean"},
+                 "emergency_oblasts": {"type": "array", "items": {"pattern": "^UA-\\d{2}$"}},
+                 "deenergized_oblasts": {"type": "array", "items": {"pattern": "^UA-\\d{2}$"}},
+                 "posts": {"type": "array", "items": {"pattern": "^https://t\\.me/"}}}}}
+  }
+}

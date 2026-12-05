@@ -29,6 +29,9 @@ RULES = [
     ("firms/fires.json", "firms.schema.json"),
     ("front/localities.json", "localities.schema.json"),
     ("geo/settlements.json", "settlements.schema.json"),
+    ("energy/ukrenergo.json", "energy_ukrenergo.schema.json"),
+    ("energy/ru_oil.json", "energy_ru_oil.schema.json"),
+    ("aid/kiel.json", "aid_kiel.schema.json"),
     ("geopolitics/highlights.json", "geopolitics_highlights.schema.json"),
 ]
 

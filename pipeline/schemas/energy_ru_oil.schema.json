@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Frappes signalées sur l'industrie pétrolière russe",
+  "type": "object",
+  "required": ["updated", "state", "source_errors", "towns", "events"],
+  "properties": {
+    "towns": {"type": "object", "additionalProperties": {"type": "object", "required": ["name", "lon", "lat"]}},
+    "events": {"type": "array", "items": {"type": "object",
+      "required": ["town", "date", "title", "url", "source", "declared_by", "origin", "fire"],
+      "properties": {"url": {"type": "string", "pattern": "^https://"}, "fire": {"type": ["object", "null"]}, "origin": {"enum": ["claim", "press"]}}}}
+  }
+}
