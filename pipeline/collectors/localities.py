@@ -2,6 +2,9 @@
 
 1) Répertoire : villes, bourgs et villages d'OpenStreetMap dans la zone du front (requête Overpass),
    mis en cache dans data/geo/settlements.json et rafraîchi tous les 90 jours (licence ODbL).
+   Overpass injoignable (surchargé, ou hôte non autorisé dans l'environnement de collecte) : les mêmes données
+   OpenStreetMap sont lues dans la couche `place` des tuiles vectorielles OpenFreeMap (zoom 10 ; quelques petits
+   villages peuvent manquer). Sans ce repli, aucun répertoire n'existait et front/localities.json n'était jamais écrit.
 2) Pour chaque instantané hebdomadaire de la carte du front (data/front/daily), statut de chaque
    localité : occupée, contestée ou ukrainienne ; on publie les changements entre semaines consécutives.
 Les bords des polygones bougent parfois sans combat réel (redessin) : un aller-retour en une semaine est
@@ -21,6 +24,7 @@ import shapely
 from shapely.geometry import shape
 
 from pipeline.core import Context, source_ref, write_json_atomic
+from pipeline.geo.mvt import tile_points, tiles_for_bbox
 from pipeline.geo.normalize import clean
 from pipeline.geo.weekly import _week_snapshots
 
@@ -30,6 +34,8 @@ BBOX = (46.0, 33.0, 51.5, 40.3)  # sud, ouest, nord, est (ordre Overpass) : zone
 REFRESH_DAYS = 90
 KEEP_WEEKS = 104
 STATUS = ("ukrainienne", "contestée", "occupée")
+PLACES = ("city", "town", "village")
+OFM_ZOOM = 10  # ≈ 550 tuiles pour l'emprise ; le zoom 11 en demanderait 4 fois plus pour ≈ 10 % de villages en plus
 QUERY = (f"[out:json][timeout:25];node[place~\"^(city|town|village)$\"]{BBOX};out;").replace(" ", "")
 
 
@@ -50,6 +56,30 @@ def parse_overpass(body: bytes) -> list[dict[str, Any]]:
     if not out:
         raise ValueError("Overpass : aucune localité")
     return sorted(out, key=lambda s: s["id"])
+
+
+def parse_ofm_tiles(fetch: Any, tilejson_url: str, bbox: tuple[float, float, float, float],
+                    zoom: int) -> list[dict[str, Any]]:
+    """Localités de la couche `place` des tuiles OpenFreeMap couvrant l'emprise (sud, ouest, nord, est)."""
+    template = json.loads(fetch(tilejson_url))["tiles"][0]
+    south, west, north, east = bbox
+    seen: dict[int, dict[str, Any]] = {}
+    for x, y in tiles_for_bbox(south, west, north, east, zoom):
+        url = template.replace("{z}", str(zoom)).replace("{x}", str(x)).replace("{y}", str(y))
+        for p in tile_points(fetch(url), "place", zoom, x, y):
+            name = p.get("name:uk") or p.get("name")
+            if p.get("class") not in PLACES or not name or not isinstance(p.get("id"), int):
+                continue
+            if not (south <= p["lat"] <= north and west <= p["lon"] <= east):
+                continue  # marge de la tuile ou hors emprise
+            osm_id = p["id"] // 10  # OpenMapTiles : identifiant OSM × 10 + type (1 = nœud)
+            seen.setdefault(osm_id, {
+                "id": osm_id, "name": name,
+                "name_en": p.get("name:en") or p.get("name:fr") or p.get("name_int") or p.get("name:latin") or "",
+                "place": p["class"], "lat": round(p["lat"], 5), "lon": round(p["lon"], 5), "population": None})
+    if not seen:
+        raise ValueError("OpenFreeMap : aucune localité dans les tuiles")
+    return sorted(seen.values(), key=lambda s: s["id"])
 
 
 def statuses(path: Path, xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
@@ -74,18 +104,26 @@ class LocalitiesCollector:
         cached = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
         if cached and date.fromisoformat(cached["fetched"]) > ctx.today - timedelta(days=REFRESH_DAYS):
             return cached
-        src = ctx.sources.get("overpass")
-        if not src:
-            if cached:
-                return cached
-            raise RuntimeError("répertoire des localités absent et source Overpass non configurée")
-        try:
-            items = parse_overpass(ctx.fetch(f"{src['urls']['api']}?data={quote(QUERY)}"))
-        except Exception:
+        attempts: list[tuple[dict[str, Any], Any]] = []
+        if s := ctx.sources.get("overpass"):
+            attempts.append((s, lambda s: parse_overpass(ctx.fetch(f"{s['urls']['api']}?data={quote(QUERY)}"))))
+        if s := ctx.sources.get("openfreemap_places"):
+            attempts.append((s, lambda s: parse_ofm_tiles(ctx.fetch, s["urls"]["tilejson"], BBOX, OFM_ZOOM)))
+        items, src, errors = None, None, []
+        for s, get in attempts:
+            try:
+                items, src = get(s), s
+                break
+            except Exception as e:  # source suivante, puis répertoire en cache
+                log.warning("répertoire des localités : %s indisponible (%s)", s.get("name"), e)
+                errors.append(e)
+        if items is None or src is None:
             if cached:  # un échec de rafraîchissement n'empêche pas le calcul avec l'ancien répertoire
-                log.warning("Overpass indisponible : répertoire en cache conservé")
+                log.warning("répertoire des localités en cache conservé")
                 return cached
-            raise
+            if errors:
+                raise errors[-1]
+            raise RuntimeError("répertoire des localités absent et aucune source configurée")
         gaz = {"fetched": ctx.today.isoformat(), "source": source_ref(src),
                "license": "© contributeurs OpenStreetMap, ODbL 1.0", "bbox": list(BBOX), "items": items}
         write_json_atomic(path, gaz)

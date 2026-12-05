@@ -262,6 +262,15 @@ overpass:
   urls: {site: https://www.openstreetmap.org, api: https://overpass-api.de/api/interpreter}
   hosts: [overpass-api.de]
 
+# repli du répertoire si Overpass est injoignable : mêmes données OSM, couche `place` des tuiles vectorielles
+openfreemap_places:
+  enabled: true
+  kind: gazetteer
+  name: OpenStreetMap (tuiles vectorielles OpenFreeMap)
+  declared_by: independent
+  urls: {site: https://openfreemap.org, tilejson: https://tiles.openfreemap.org/planet}
+  hosts: [tiles.openfreemap.org]
+
 # --- Guerre énergétique ---
 ukrenergo:
   enabled: true
