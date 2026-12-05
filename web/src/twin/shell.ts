@@ -1,17 +1,19 @@
-/** Écran du jumeau : barre des lentilles, scène plein écran, panneau contextuel, frise. */
+/** Écran du jumeau : carte plein écran, bandeau flottant, cartouches incrustés, tiroir « Détails », légende, frise. */
 import type { BattlesFile } from "../battles/battles";
 import type { LocalitiesFile } from "../battles/localities";
 import { loadJSON, type Meta } from "../data";
 import { escapeHtml, fmtDate } from "../labels";
 import type { StrikesFile } from "../strikes/aggregate";
+import { imageryCredit, imageryLabel } from "./basemap";
 import { createFrameCache } from "./frames";
 import { createBattleLens } from "./lenses/battle";
 import { createFrontLens } from "./lenses/front";
-import type { Lens, LensContext } from "./lenses/types";
+import type { Lens, LensContext, LensUi } from "./lenses/types";
 import { createScene, hasWebGL2, sceneMode } from "./scene";
 import { createStore, parseHash, toHash, type LensId, type TwinState } from "./state";
 import { density, MIN_T, mountTimeline } from "./timeline";
 import { freshnessIssues } from "../freshness";
+import "./twin.css";
 
 /** Lentilles de la barre : construites dans la scène, ou renvoi vers la vue classique en attendant. */
 export const LENS_BAR: { id: LensId; label: string; classic?: string }[] = [
@@ -38,7 +40,7 @@ export interface Twin { destroy(): void }
 const NOOP: Twin = { destroy() {} };
 const MODE_NOTICE: Record<string, string> = {
   "2d": "Mode 2D",
-  none: "Carte indisponible sur cet appareil (WebGL2 requis) : panneau et frise restent utilisables.",
+  none: "Carte indisponible sur cet appareil (WebGL2 requis) : tiroir « Détails » et frise restent utilisables.",
 };
 const BASEMAP_TIMEOUT_MS = 10_000;
 
@@ -50,22 +52,32 @@ export async function startTwin(root: HTMLElement, meta: Meta, opts: { isCurrent
   const isCurrent = opts.isCurrent ?? (() => true);
   root.innerHTML = `
     <div class="twin">
-      <header class="tw-top">
-        <h1><a href="#lens=front">◉ Observatoire</a></h1>
-        <nav class="tw-lenses" aria-label="Lentilles"></nav>
-        <a class="tw-classic" href="#/synthese">vues classiques</a>
-        <span class="tw-fresh"></span>
-      </header>
       <div class="tw-scene" id="tw-map"></div>
-      <div class="tw-mode" hidden>Mode 2D (WebGL2 indisponible)</div>
-      <aside class="tw-panel" aria-label="Panneau contextuel">
-        <button class="tw-fold" type="button" aria-expanded="true" aria-label="Replier le panneau">⟩</button>
-        <div class="tw-panel-body"></div>
+      <header class="tw-top">
+        <div class="tw-title"><a href="#lens=front" class="brand">◉ Observatoire</a>
+          <button type="button" class="tw-exit" data-exit hidden>← Vue d'ensemble</button>
+          <h1><span class="tw-ctx">Front</span> <time class="tw-date"></time></h1></div>
+        <div class="tw-kpis" aria-label="Chiffres clés"></div>
+        <div class="tw-tools">
+          <a class="tw-classic" href="#/synthese">vues classiques</a>
+          <button type="button" class="tw-details" aria-expanded="false" aria-controls="tw-drawer">Détails</button>
+        </div>
+      </header>
+      <nav class="tw-lenses" aria-label="Lentilles"></nav>
+      <div class="tw-fresh"></div>
+      <div class="tw-mode" hidden></div>
+      <aside class="tw-drawer" id="tw-drawer" aria-label="Détails" aria-hidden="true">
+        <button type="button" class="tw-drawer-close" aria-label="Fermer les détails">×</button>
+        <div class="tw-drawer-body"></div>
       </aside>
+      <div class="tw-legend" aria-label="Légende"></div>
+      <div class="tw-imagery" aria-live="polite"></div>
+      <div class="tw-tip" role="tooltip" hidden></div>
       <div class="tw-timeline"></div>
     </div>`;
+  const $ = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
   const issues = freshnessIssues(meta, new Date());
-  root.querySelector(".tw-fresh")!.innerHTML = `Collecte : ${fmtDate(meta.generated_at)}${issues.length
+  $(".tw-fresh").innerHTML = `Collecte : ${fmtDate(meta.generated_at)}${issues.length
     ? ` · <span class="warn" title="${escapeHtml(issues.map((i) => i.text).join("\n"))}">${issues.length} source(s) en retard ou en erreur</span>` : ""}`;
 
   const frames = createFrameCache();
@@ -85,37 +97,85 @@ export async function startTwin(root: HTMLElement, meta: Meta, opts: { isCurrent
   const store = createStore(initial);
   history.replaceState(null, "", `${location.pathname}${location.search}${toHash(initial)}`);
 
+  const twin = $(".twin");
   const mode = sceneMode(hasWebGL2(), new URLSearchParams(location.search).get("mode"));
-  const scene = createScene(root.querySelector<HTMLElement>("#tw-map")!, { mode, cam: initial.cam });
-  const notice = root.querySelector<HTMLElement>(".tw-mode")!;
+  const scene = createScene($("#tw-map"), { mode, cam: initial.cam });
+  twin.classList.add(`mode-${scene.mode}`);
+  const notice = $(".tw-mode");
   const say = (text: string) => { notice.textContent = text; notice.hidden = !text; };
   say(MODE_NOTICE[scene.mode] ?? "");
+  let imageryDown = false;
+  scene.onImageryFailure(() => {
+    imageryDown = true;
+    say("Image satellite indisponible pour l'instant : front, cartouches et détails restent affichés.");
+  });
   const basemapTimer = scene.mode === "none" ? 0 : window.setTimeout(() => {
-    if (!scene.loaded()) say("Fond de carte indisponible pour l'instant : couches et panneau restent affichés.");
+    if (!scene.loaded() && !scene.imageryReceived()) say("Fond de carte indisponible pour l'instant : couches et détails restent affichés.");
   }, BASEMAP_TIMEOUT_MS);
   scene.onCamera((cam) => store.set({ cam }, { replace: true }));
 
-  const panel = root.querySelector<HTMLElement>(".tw-panel-body")!;
-  const aside = root.querySelector<HTMLElement>(".tw-panel")!;
-  const fold = root.querySelector<HTMLButtonElement>(".tw-fold")!;
-  fold.addEventListener("click", () => {
-    const open = aside.classList.toggle("folded");
-    fold.setAttribute("aria-expanded", String(!open));
-    fold.textContent = open ? "⟨" : "⟩";
-  });
+  // badge d'imagerie : la source visible change avec le zoom
+  const badge = $(".tw-imagery");
+  const setBadge = () => {
+    if (scene.mode === "none") { badge.hidden = true; return; }
+    const z = scene.camera().zoom;
+    badge.innerHTML = `<b>Image : ${escapeHtml(imageryLabel(z))}</b>${imageryDown ? " (indisponible)" : ""}
+      <span class="muted">— pas une vue actuelle · ${escapeHtml(imageryCredit(z))}</span>`;
+  };
+  setBadge();
+  const offBadge = scene.onMove(() => setBadge());
 
-  const nav = root.querySelector<HTMLElement>(".tw-lenses")!;
+  // tiroir « Détails », fermé par défaut
+  const drawer = $(".tw-drawer");
+  const detailsBtn = $<HTMLButtonElement>(".tw-details");
+  const openDrawer = (open = !twin.classList.contains("drawer-open")) => {
+    twin.classList.toggle("drawer-open", open);
+    detailsBtn.setAttribute("aria-expanded", String(open));
+    drawer.setAttribute("aria-hidden", String(!open));
+    if (open) drawer.querySelector<HTMLElement>(".tw-drawer-close")?.focus({ preventScroll: true });
+  };
+  detailsBtn.addEventListener("click", () => openDrawer());
+  $(".tw-drawer-close").addEventListener("click", () => { openDrawer(false); detailsBtn.focus(); });
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && twin.classList.contains("drawer-open")) { e.stopPropagation(); openDrawer(false); detailsBtn.focus(); }
+  };
+  window.addEventListener("keydown", onKey, true);
+  $(".tw-exit").addEventListener("click", () => store.set({ battle: null }));
+
+  const tipEl = $(".tw-tip");
+  const ui: LensUi = {
+    drawer: $(".tw-drawer-body"),
+    setKpis: (html) => { $(".tw-kpis").innerHTML = html; },
+    setLegend: (html) => { $(".tw-legend").innerHTML = html; },
+    setTitle(title, back = false) {
+      $(".tw-ctx").textContent = title;
+      $(".tw-exit").hidden = !back;
+    },
+    tip(html, at) {
+      if (!html || !at) { tipEl.hidden = true; return; }
+      tipEl.innerHTML = html;
+      tipEl.hidden = false;
+      tipEl.style.transform = `translate(${Math.round(at.x + 14)}px, ${Math.round(at.y + 14)}px)`;
+    },
+    openDrawer,
+  };
+  const setDate = (t: string) => { $(".tw-date").textContent = fmtDate(t); };
+  setDate(initial.t);
+
+  const nav = $(".tw-lenses");
   nav.innerHTML = lensBar(initial.lens);
-  const timeline = mountTimeline(root.querySelector<HTMLElement>(".tw-timeline")!, store, {
+  const timeline = mountTimeline($(".tw-timeline"), store, {
     maxT, firstFrame: dates[0] ?? null,
     density: density(strikes?.days ?? null, loc, MIN_T, maxT, 160),
   });
 
-  // pas d'attente du fond de carte : le panneau et la frise n'en dépendent pas
-  const ctx: LensContext = { scene, store, frames, panel, meta };
+  // pas d'attente du fond de carte : tiroir et frise n'en dépendent pas
+  const ctx: LensContext = { scene, store, frames, ui, meta };
   const lenses: Lens[] = [createFrontLens(), createBattleLens(), ...(opts.extraLenses ?? []).map((f) => f())];
   const teardown = () => {
     window.clearTimeout(basemapTimer);
+    window.removeEventListener("keydown", onKey, true);
+    offBadge();
     timeline.destroy();
     lenses.forEach((l) => l.deactivate());
     scene.destroy();
@@ -124,8 +184,11 @@ export async function startTwin(root: HTMLElement, meta: Meta, opts: { isCurrent
     await l.activate(ctx);
     if (!isCurrent()) { teardown(); return NOOP; }
   }
+  twin.classList.toggle("in-battle", !!initial.battle);
   const off = store.subscribe((s: TwinState, prev: TwinState) => {
     if (s.lens !== prev.lens) nav.innerHTML = lensBar(s.lens);
+    if (s.t !== prev.t) setDate(s.t);
+    if (s.battle !== prev.battle) twin.classList.toggle("in-battle", !!s.battle);
     lenses.forEach((l) => void l.update(s, prev));
   });
   const onPop = () => store.set(parseHash(location.hash, hctx), { replace: true });
