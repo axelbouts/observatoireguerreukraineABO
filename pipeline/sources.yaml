@@ -193,7 +193,7 @@ gdelt:
   domains: [reuters.com, apnews.com, france24.com, dw.com, aljazeera.com]
   hosts: [api.gdeltproject.org]
 
-# --- Guerre hybride en Europe (kind: hybrid) : flux de presse spécialisés, filtrés par mots-clés ---
+# --- Guerre hybride en Europe (kind: hybrid) : flux spécialisés, filtrés (catégorie + pays + signal d'événement) puis regroupés en incidents ---
 hybrid_therecord:
   enabled: true
   kind: hybrid

@@ -150,6 +150,14 @@ ul.links a { color: var(--text); text-decoration: none; } ul.links a:hover { tex
 .matrix tr.sel td { background: #222832; }
 .matrix a { color: var(--accent); text-decoration: none; }
 .warn { color: #e0a84a; }
+.att { cursor: help; font-size: .72rem; }
+.att.att-off { color: #f08a7e; border-color: #8f2e2e; }
+.att.att-sus { color: var(--warn); border-color: #6b5420; }
+.att.att-none { color: var(--muted); }
+.att-legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-size: .8rem; color: var(--muted); margin: .4rem 0; }
+#hlist details { margin-top: .15rem; font-size: .85rem; }
+#hlist details summary { cursor: pointer; color: var(--accent); }
+#hlist details ul { margin: .2rem 0 .3rem 1rem; padding: 0; }
 
 /* Jumeau 3D */
 body.twin-mode { overflow: hidden; }

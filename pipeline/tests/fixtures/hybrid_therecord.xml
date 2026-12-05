@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0">
+    <channel>
+        <title>The Record from Recorded Future News</title>
+        <link>https://therecord.media/feed</link>
+        <description>The Record by Recorded Future News gives exclusive, behind-the-scenes access to leaders, policymakers, researchers, and the shadows of the cyber underground.</description>
+        <lastBuildDate>Fri, 04 Dec 2026 21:00:00 GMT</lastBuildDate>
+        <docs>https://validator.w3.org/feed/docs/rss2.html</docs>
+        <generator>The Record from Recorded Future News</generator>
+        <language>en</language>
+        <copyright>Copyright © 2026 | The Record from Recorded Future News</copyright>
+        <item>
+            <title><![CDATA[American Bar Association: ‘AI-powered malicious activity’ has kept website down for 10 days]]></title>
+            <link>https://therecord.media/american-bar-extended-website-outage-ai-attacks</link>
+            <guid>https://therecord.media/american-bar-extended-website-outage-ai-attacks</guid>
+            <pubDate>Fri, 04 Dec 2026 21:00:00 GMT</pubDate>
+            <description><![CDATA[The ABA said its website has been subject to 'a high volume of AI-powered malicious activity" since November 24, and has no time frame for restoration.]]></description>
+            <category>Industry</category>
+            <category>News Briefs</category>
+            <category>News</category>
+            
+        </item>
+<item>
+            <title><![CDATA[DOJ issues guidance on corporate use of AI, saying it will not be a ‘general regulator’ of deployment]]></title>
+            <link>https://therecord.media/artificial-intelligence-doj-regulation</link>
+            <guid>https://therecord.media/artificial-intelligence-doj-regulation</guid>
+            <pubDate>Fri, 04 Dec 2026 17:30:00 GMT</pubDate>
+            <description><![CDATA[The Department of Justice issued guidance on how it expects corporations to handle use of artificial intelligence and comply with existing laws while also making clear that it will not act as a “general regulator” of AI development or deployment.]]></description>
+            <category>News</category>
+            <category>Government</category>
+            
+        </item>
+<item>
+            <title><![CDATA[DoorDash says AI tools used to steal user data]]></title>
+            <link>https://therecord.media/doordash-data-breach-used-ai-tools</link>
+            <guid>https://therecord.media/doordash-data-breach-used-ai-tools</guid>
+            <pubDate>Fri, 04 Dec 2026 16:47:00 GMT</pubDate>
+            <description><![CDATA[DoorDash said cybercriminals stole names, phone numbers and addresses of customers but did not gain access to “full” bank account details, payment card information or passwords.]]></description>
+            <category>Industry</category>
+            <category>Cybercrime</category>
+            <category>News Briefs</category>
+            <category>News</category>
+            
+        </item>
+<item>
+            <title><![CDATA[Texas investigating cyberattack on state environmental agency]]></title>
+            <link>https://therecord.media/texas-cyberattack-environmental-outage</link>
+            <guid>https://therecord.media/texas-cyberattack-environmental-outage</guid>
+            <pubDate>Fri, 04 Dec 2026 15:00:00 GMT</pubDate>
+            <description><![CDATA[Texas cybersecurity officials are investigating a cyberattack on the Texas Commission on Environmental Quality that has caused outages at the agency’s offices.  
+]]></description>
+            <category>News</category>
+            <category>Government</category>
+            <category>Cybercrime</category>
+            
+        </item>
+<item>
+            <title><![CDATA[Polish public health institute restricts IT access after cyber incident]]></title>
+            <link>https://therecord.media/polish-national-public-health-institute-cyber-disruption</link>
+            <guid>https://therecord.media/polish-national-public-health-institute-cyber-disruption</guid>
+            <pubDate>Fri, 04 Dec 2026 14:13:00 GMT</pubDate>
+            <description><![CDATA[A November 30 incident forced the Poland's National Public Health Institute to take down connections with some external services.]]></description>
+            <category>Government</category>
+            <category>Cybercrime</category>
+            <category>News</category>
+            <category>News Briefs</category>
+            
+        </item>
+    </channel>
+</rss><!-- generated at 2026-12-05T19:30:53.404Z -->
