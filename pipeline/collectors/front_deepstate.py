@@ -1,0 +1,112 @@
+"""Collecteur DeepStateMap : un snapshot fusionné par couche et par jour."""
+from __future__ import annotations
+
+import json
+import logging
+from collections import defaultdict
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from pipeline.core import Context, source_ref, write_json_atomic
+from pipeline.geo.normalize import classify_deepstate, dissolve, simplify, to_geojson
+
+log = logging.getLogger(__name__)
+DAILY_WINDOW_DAYS = 60
+RETENTION_DAYS = 365
+MAX_DOWNLOADS = 400
+
+
+def _created(item: dict[str, Any]) -> datetime:
+    return datetime.fromisoformat(item["createdAt"].replace("Z", "+00:00"))
+
+
+def pick_daily_snapshots(history: list[dict[str, Any]], have: set[date], today: date) -> dict[date, int]:
+    """Dernier snapshot de chaque jour sur la fenêtre récente, dernier de chaque semaine ISO avant."""
+    cutoff = today - timedelta(days=DAILY_WINDOW_DAYS)
+    have_weeks = {d.isocalendar()[:2] for d in have}
+    latest: dict[Any, dict[str, Any]] = {}
+    for item in history:
+        if not item.get("status", True):
+            continue
+        day = _created(item).date()
+        if day > today:
+            continue
+        key = day if day >= cutoff else day.isocalendar()[:2]
+        if key not in latest or _created(item) > _created(latest[key]):
+            latest[key] = item
+    picked = {}
+    for key, item in latest.items():
+        day = _created(item).date()
+        if day in have or (not isinstance(key, date) and key in have_weeks):
+            continue
+        picked[day] = item["id"]
+    return dict(sorted(picked.items()))
+
+
+def build_snapshot(raw: dict[str, Any], src: dict[str, Any], day: date) -> dict[str, Any]:
+    if raw.get("type") != "FeatureCollection" or not isinstance(raw.get("features"), list):
+        raise ValueError("snapshot DeepState : FeatureCollection attendue")
+    by_layer: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for f in raw["features"]:
+        geom = f.get("geometry") or {}
+        if geom.get("type") not in ("Polygon", "MultiPolygon"):
+            continue
+        layer = classify_deepstate(f.get("properties") or {}, src["classify"])
+        if layer:
+            by_layer[layer].append(geom)
+    if "occupied" not in by_layer:
+        raise ValueError("snapshot DeepState sans territoire occupé : format probablement changé")
+    features = []
+    for layer in sorted(by_layer):
+        geom = simplify(dissolve(by_layer[layer]))
+        if geom.is_empty:
+            continue
+        features.append({"type": "Feature", "geometry": to_geojson(geom), "properties": {
+            "layer": layer, "source": source_ref(src), "declared_by": src["declared_by"], "date": day.isoformat()}})
+    return {"type": "FeatureCollection", "features": features}
+
+
+def prune_daily(daily_dir: Path, today: date) -> None:
+    """Au-delà de RETENTION_DAYS, ne garde que le fichier le plus récent de chaque semaine ISO."""
+    cutoff = today - timedelta(days=RETENTION_DAYS)
+    old = sorted(d for d in (date.fromisoformat(p.stem) for p in daily_dir.glob("*.geojson")) if d < cutoff)
+    keep = {}
+    for d in old:
+        keep[d.isocalendar()[:2]] = d
+    for d in old:
+        if keep[d.isocalendar()[:2]] != d:
+            (daily_dir / f"{d.isoformat()}.geojson").unlink()
+
+
+def write_index(front_dir: Path) -> Path:
+    days = sorted(p.stem for p in (front_dir / "daily").glob("*.geojson"))
+    path = front_dir / "index.json"
+    write_json_atomic(path, {"days": days})
+    return path
+
+
+class DeepStateCollector:
+    name = "front_deepstate"
+
+    def collect(self, ctx: Context) -> list[Path]:
+        src = ctx.sources["deepstate"]
+        front = ctx.data_dir / "front"
+        daily = front / "daily"
+        daily.mkdir(parents=True, exist_ok=True)
+        history = json.loads(ctx.fetch(src["urls"]["history"]))
+        if not isinstance(history, list):
+            raise ValueError("historique DeepState : liste attendue")
+        have = {date.fromisoformat(p.stem) for p in daily.glob("*.geojson")}
+        todo = list(pick_daily_snapshots(history, have, ctx.today).items())
+        if len(todo) > MAX_DOWNLOADS:
+            log.warning("%d snapshots à rattraper, %d cette fois", len(todo), MAX_DOWNLOADS)
+            todo = todo[-MAX_DOWNLOADS:]
+        written = []
+        for day, sid in todo:
+            raw = json.loads(ctx.fetch(src["urls"]["snapshot"].format(id=sid)))
+            path = daily / f"{day.isoformat()}.geojson"
+            write_json_atomic(path, build_snapshot(raw, src, day))
+            written.append(path)
+        prune_daily(daily, ctx.today)
+        return written + [write_index(front)]

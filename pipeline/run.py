@@ -6,14 +6,22 @@ import logging
 from datetime import UTC, datetime
 from pathlib import Path
 
+from pipeline.collectors.front_deepstate import DeepStateCollector
+from pipeline.collectors.front_isw import IswCollector
 from pipeline.core import Collector, Context, load_sources, run_all
 from pipeline.net import allowed_hosts_from, make_fetch
 
 SOURCES_PATH = Path(__file__).with_name("sources.yaml")
 
 
+REGISTRY: list[tuple[str, type]] = [
+    ("deepstate", DeepStateCollector),
+    ("isw", IswCollector),
+]
+
+
 def build_collectors(sources: dict) -> list[Collector]:
-    return []
+    return [cls() for key, cls in REGISTRY if key in sources]
 
 
 def make_context(data_dir: Path, sources: dict) -> Context:

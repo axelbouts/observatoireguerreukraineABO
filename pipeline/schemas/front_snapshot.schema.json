@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Snapshot du front (une géométrie par couche)",
+  "type": "object",
+  "required": ["type", "features"],
+  "properties": {
+    "type": {"const": "FeatureCollection"},
+    "features": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type", "geometry", "properties"],
+        "properties": {
+          "type": {"const": "Feature"},
+          "geometry": {
+            "type": "object",
+            "required": ["type", "coordinates"],
+            "properties": {"type": {"enum": ["Polygon", "MultiPolygon"]}}
+          },
+          "properties": {
+            "type": "object",
+            "required": ["layer", "source", "declared_by", "date"],
+            "properties": {
+              "layer": {"enum": ["occupied", "contested", "ua_counteroffensive", "claimed", "infiltration"]},
+              "source": {"$ref": "#/$defs/source"},
+              "declared_by": {"type": "string", "pattern": "^(UA|RU|independent|other:[A-Z]{2})$"},
+              "date": {"type": "string", "format": "date", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+              "source_updated": {"type": "string"}
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "required": ["name", "url"],
+      "properties": {"name": {"type": "string"}, "url": {"type": "string", "pattern": "^https://"}}
+    }
+  }
+}

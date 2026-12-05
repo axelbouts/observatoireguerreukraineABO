@@ -27,5 +27,11 @@ pipeline = ["schemas/*.json", "sources.yaml"]
 testpaths = ["pipeline/tests"]
 
 [tool.ruff]
-line-length = 110
+line-length = 120
 target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"pipeline/tests/*" = ["E501"]
