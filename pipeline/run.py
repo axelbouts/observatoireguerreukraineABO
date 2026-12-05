@@ -16,6 +16,7 @@ from pipeline.collectors.front_deepstate import DeepStateCollector
 from pipeline.collectors.front_frames import FrontFramesCollector
 from pipeline.collectors.front_isw import IswCollector
 from pipeline.collectors.geopolitics import GeopoliticsCollector
+from pipeline.collectors.gnss import GnssJammingCollector
 from pipeline.collectors.hybrid import HybridCollector
 from pipeline.collectors.localities import LocalitiesCollector
 from pipeline.collectors.losses import (
@@ -49,6 +50,7 @@ REGISTRY: list[tuple[str, type]] = [
     ("oryx", OryxCollector),
     ("mediazona", MediazonaCollector),
     ("ualosses", UaLossesCollector),
+    ("gpsjam", GnssJammingCollector),
 ]
 
 
