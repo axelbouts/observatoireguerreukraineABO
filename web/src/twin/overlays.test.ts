@@ -23,13 +23,13 @@ describe("battleCartouche", () => {
     const html = battleCartouche({ id: "k", name: "Kostiantynivka–Droujkivka", tempo_4w: 5.7 });
     expect(html).toContain("Kostiantynivka–Droujkivka");
     expect(html).toContain("trend ru");
-    expect(html).toContain("+5,7 km²/sem. avance russe");
+    expect(html).toContain("+5,7 km²/sem. avance russe"); // dans l'infobulle et l'étiquette accessible
     expect(html).toContain("DeepStateMap");
     expect(html.match(/data-battle="k"/g)).toHaveLength(2); // cartouche et pastille cliquables
   });
   it("recul russe en bleu, stable en neutre", () => {
     expect(battleCartouche({ id: "h", name: "H", tempo_4w: -2.8 })).toContain("trend ua");
-    expect(battleCartouche({ id: "v", name: "V", tempo_4w: 0 })).toContain("front stable");
+    expect(battleCartouche({ id: "v", name: "V", tempo_4w: 0 })).toContain("stable");
   });
   it("nom court sans parenthèse", () => expect(shortName("Vovtchansk (nord de Kharkiv)")).toBe("Vovtchansk"));
 });

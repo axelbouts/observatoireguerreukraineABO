@@ -35,8 +35,8 @@ const is = (k: FrontKind) => ["==", ["get", "k"], k] as ["==", ["get", string], 
 
 export interface FrontStyle { occupied: number; glowWidth: number; coreWidth: number; changes: number }
 /** Vue d'ensemble : traits plus fins ; bataille : la ligne et les changements de la semaine dominent. */
-export const OVERVIEW_STYLE: FrontStyle = { occupied: 0.16, glowWidth: 9, coreWidth: 1.6, changes: 0.4 };
-export const BATTLE_STYLE: FrontStyle = { occupied: 0.2, glowWidth: 16, coreWidth: 2.6, changes: 0.38 };
+export const OVERVIEW_STYLE: FrontStyle = { occupied: 0.11, glowWidth: 9, coreWidth: 1.6, changes: 0.4 };
+export const BATTLE_STYLE: FrontStyle = { occupied: 0.14, glowWidth: 16, coreWidth: 2.6, changes: 0.38 };
 
 /** Spécifications d'un jeu (A ou B) ; opacités à 0 : `fader` les révèle en fondu. */
 export function frontLayerSpecs(prefix: string, source: string, st: FrontStyle): { specs: LayerSpecification[]; opacity: [string, string, number][] } {

@@ -89,9 +89,10 @@ describe("localités et caméra", () => {
     expect(fc.features.map((f) => [f.properties!.name, f.properties!.status])).toEqual([
       ["Kostiantynivka", "contrôle ukrainien"], ["Ilinivka", "occupée"]]);
   });
-  it("unités en symboles soumis aux collisions", () => {
+  it("unités toujours affichées, les étiquettes s'en écartent (collisions)", () => {
     const units = BATTLE_POINT_LAYERS.find((l) => l.id === "battle-units")!;
-    expect((units.layout as Record<string, unknown>)["icon-allow-overlap"]).toBe(false);
+    expect((units.layout as Record<string, unknown>)["icon-allow-overlap"]).toBe(true);
+    expect((units.layout as Record<string, unknown>)["icon-ignore-placement"]).toBe(false);
   });
   it("caméra inclinée sur la zone, plus haute pour une grande zone", () => {
     const c = battleCamera({ center: [37.68, 48.53], radius_km: 16 });

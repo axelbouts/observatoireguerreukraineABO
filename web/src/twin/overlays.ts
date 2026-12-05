@@ -30,12 +30,12 @@ export const shortName = (name: string) => name.replace(/\s*\(.*\)\s*$/, "");
 export function battleCartouche(b: Pick<Battle, "id" | "name" | "tempo_4w">): string {
   const t = b.tempo_4w;
   const side = t == null || t === 0 ? "eq" : t > 0 ? "ru" : "ua";
-  const trend = t == null ? "rythme inconnu" : t === 0 ? "front stable"
-    : `${t > 0 ? "+" : "−"}${fmt(Math.abs(t))} km²/sem. ${t > 0 ? "avance russe" : "recul russe"}`;
-  return `<button type="button" class="tw-cart-full" data-battle="${escapeHtml(b.id)}" title="Entrer dans la bataille">
+  const short = t == null ? "rythme inconnu" : t === 0 ? "stable" : `${t > 0 ? "+" : "−"}${fmt(Math.abs(t))} km²/sem.`;
+  const trend = t == null || t === 0 ? (t == null ? short : "front stable") : `${short} ${t > 0 ? "avance russe" : "recul russe"}`;
+  return `<button type="button" class="tw-cart-full" data-battle="${escapeHtml(b.id)}"
+      title="${escapeHtml(trend)} (moyenne sur 4 semaines, DeepStateMap) — entrer dans la bataille">
       <b>${escapeHtml(shortName(b.name))}</b>
-      <span class="trend ${side}">${escapeHtml(trend)}</span>
-      <small>4 dernières semaines · DeepStateMap</small></button>
+      <span><span class="trend ${side}">${escapeHtml(short)}</span> <small>4 sem. · DeepStateMap</small></span></button>
     <button type="button" class="tw-cart-pin ${side}" data-battle="${escapeHtml(b.id)}" aria-label="${escapeHtml(shortName(b.name))} : ${escapeHtml(trend)}" title="${escapeHtml(shortName(b.name))} — ${escapeHtml(trend)}"></button>
     <i class="tw-cart-stem" aria-hidden="true"></i>`;
 }

@@ -24,7 +24,7 @@ function fakeScene(mode: SceneMode, opts: { deferLoad?: boolean } = {}) {
     }),
     getLayer: vi.fn((id: string) => (layers.includes(id) ? { id } : undefined)),
     removeLayer: vi.fn((id: string) => { layers.splice(layers.indexOf(id), 1); }),
-    setPaintProperty: vi.fn(), addImage: vi.fn(), hasImage: vi.fn(() => false),
+    setPaintProperty: vi.fn(), setFilter: vi.fn(), addImage: vi.fn(), hasImage: vi.fn(() => false),
     setTerrain: vi.fn(), flyTo: vi.fn(), project: vi.fn(() => ({ x: 1, y: 2 })),
     getCenter: () => ({ lng: 37, lat: 48 }), getZoom: () => 6, getPitch: () => 0, getBearing: () => 0,
     getCanvas: () => ({ style: { cursor: "" } }), remove: vi.fn(),
@@ -82,9 +82,10 @@ describe("caméra et relief", () => {
     expect(map.setTerrain).not.toHaveBeenCalled();
     expect(map.flyTo).toHaveBeenCalledWith(expect.objectContaining({ pitch: 0, zoom: 10 }));
   });
-  it("en 3D : relief accentué en bataille puis ramené à la vue d'ensemble", async () => {
+  it("en 3D : relief dès le chargement, accentué en bataille puis ramené à la vue d'ensemble", async () => {
     const { scene, map } = fakeScene("3d");
     await scene.ready;
+    expect(map.setTerrain).toHaveBeenCalledWith({ source: "terrain", exaggeration: 1.3 });
     scene.flyTo({ pitch: 60 }, { terrain: 1.6 });
     expect(map.setTerrain).toHaveBeenLastCalledWith({ source: "terrain", exaggeration: 1.6 });
     scene.flyTo({ pitch: 30 }, { terrain: 1.3 });
@@ -117,7 +118,9 @@ describe("image satellite indisponible", () => {
     const { scene, fire } = fakeScene("3d");
     const fn = vi.fn();
     scene.onImageryFailure(fn);
+    expect(scene.imageryReceived()).toBe(false);
     fire("sourcedata", { sourceId: "s2", tile: {} });
+    expect(scene.imageryReceived()).toBe(true);
     for (let i = 0; i < 5; i++) fire("error", { sourceId: "s2" });
     expect(fn).not.toHaveBeenCalled();
   });
@@ -149,6 +152,6 @@ describe("robustesse de la scène", () => {
   it("repères HTML délégués à la fabrique", () => {
     const { scene, marker } = fakeScene("3d");
     scene.addMarker(document.createElement("div"), [37, 48]);
-    expect(marker).toHaveBeenCalledWith(expect.any(HTMLElement), [37, 48]);
+    expect(marker).toHaveBeenCalledWith(expect.any(HTMLElement), [37, 48], undefined);
   });
 });

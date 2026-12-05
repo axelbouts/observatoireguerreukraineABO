@@ -4,7 +4,7 @@ import type { LocalitiesFile } from "../battles/localities";
 import { loadJSON, type Meta } from "../data";
 import { escapeHtml, fmtDate } from "../labels";
 import type { StrikesFile } from "../strikes/aggregate";
-import { imageryLabel } from "./basemap";
+import { imageryCredit, imageryLabel } from "./basemap";
 import { createFrameCache } from "./frames";
 import { createBattleLens } from "./lenses/battle";
 import { createFrontLens } from "./lenses/front";
@@ -58,12 +58,12 @@ export async function startTwin(root: HTMLElement, meta: Meta, opts: { isCurrent
           <button type="button" class="tw-exit" data-exit hidden>← Vue d'ensemble</button>
           <h1><span class="tw-ctx">Front</span> <time class="tw-date"></time></h1></div>
         <div class="tw-kpis" aria-label="Chiffres clés"></div>
-        <nav class="tw-lenses" aria-label="Lentilles"></nav>
         <div class="tw-tools">
           <a class="tw-classic" href="#/synthese">vues classiques</a>
           <button type="button" class="tw-details" aria-expanded="false" aria-controls="tw-drawer">Détails</button>
         </div>
       </header>
+      <nav class="tw-lenses" aria-label="Lentilles"></nav>
       <div class="tw-fresh"></div>
       <div class="tw-mode" hidden></div>
       <aside class="tw-drawer" id="tw-drawer" aria-label="Détails" aria-hidden="true">
@@ -110,7 +110,7 @@ export async function startTwin(root: HTMLElement, meta: Meta, opts: { isCurrent
     say("Image satellite indisponible pour l'instant : front, cartouches et détails restent affichés.");
   });
   const basemapTimer = scene.mode === "none" ? 0 : window.setTimeout(() => {
-    if (!scene.loaded()) say("Fond de carte indisponible pour l'instant : couches et détails restent affichés.");
+    if (!scene.loaded() && !scene.imageryReceived()) say("Fond de carte indisponible pour l'instant : couches et détails restent affichés.");
   }, BASEMAP_TIMEOUT_MS);
   scene.onCamera((cam) => store.set({ cam }, { replace: true }));
 
@@ -119,8 +119,8 @@ export async function startTwin(root: HTMLElement, meta: Meta, opts: { isCurrent
   const setBadge = () => {
     if (scene.mode === "none") { badge.hidden = true; return; }
     const z = scene.camera().zoom;
-    badge.innerHTML = `<b>Image :</b> ${escapeHtml(imageryLabel(z))}${imageryDown ? " (indisponible)" : ""}
-      <span class="muted">· ce n'est pas une vue actuelle</span>`;
+    badge.innerHTML = `<b>Image : ${escapeHtml(imageryLabel(z))}</b>${imageryDown ? " (indisponible)" : ""}
+      <span class="muted">— pas une vue actuelle · ${escapeHtml(imageryCredit(z))}</span>`;
   };
   setBadge();
   const offBadge = scene.onMove(() => setBadge());

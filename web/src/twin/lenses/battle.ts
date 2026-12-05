@@ -4,7 +4,7 @@ import { tempoLabel, type Battle, type BattlesFile, type Locality, type Status }
 import { loadJSON } from "../../data";
 import { declaredByLabel, escapeHtml, fmt, fmtDate } from "../../labels";
 import type { FiresFile } from "../../strikes/fires";
-import { FONT, FONT_BOLD, TERRAIN_BATTLE, TERRAIN_OVERVIEW } from "../basemap";
+import { BEFORE_LABELS, FONT, FONT_BOLD, placesFilter, TERRAIN_BATTLE, TERRAIN_OVERVIEW } from "../basemap";
 import { frameAt, type BattleFrame, type BattleFrames } from "../frames";
 import { areaKm2, BATTLE_STYLE, createFader, frontFeatures } from "../layers";
 import { shortName } from "../overlays";
@@ -103,11 +103,12 @@ export const BATTLE_POINT_LAYERS: LayerSpecification[] = [
       "text-field": ["format", ["get", "name"], { "text-font": ["literal", FONT_BOLD] }, "\n", {},
                      ["get", "status"], { "font-scale": 0.78, "text-color": ["get", "color"] }],
       "text-font": FONT, "text-size": 14, "text-anchor": "bottom", "text-offset": [0, -0.9], "text-padding": 3,
-      "text-max-width": 12,
+      "text-max-width": 12, "text-allow-overlap": true, // 3 à 5 localités clés : toujours lisibles
     },
     paint: { "text-color": "#fff", "text-halo-color": "rgba(6,9,13,.92)", "text-halo-width": 1.6 } },
   { id: "battle-units", type: "symbol", source: "battle-units",
-    layout: { "icon-image": ["get", "icon"], "icon-size": 0.72, "icon-allow-overlap": false, "icon-padding": 1,
+    // toujours affichées ; les étiquettes (fond de carte, localités) s'écartent pour elles
+    layout: { "icon-image": ["get", "icon"], "icon-size": 0.72, "icon-allow-overlap": true, "icon-ignore-placement": false, "icon-padding": 2,
               "symbol-sort-key": ["match", ["get", "side"], "UA", 0, 1] } },
 ];
 
@@ -197,7 +198,7 @@ function legendHtml(frameDate: string | null): string {
     <li><i class="lg-cont"></i>Zone contestée</li>
     <li><i class="lg-gain"></i>Avancée russe de la semaine</li>
     <li><i class="lg-lost"></i>Reprise ukrainienne de la semaine</li>
-    <li><i class="lg-unit ua"></i>Unité ukrainienne <i class="lg-unit ru"></i>russe (position indicative)</li></ul>
+    <li><i class="lg-unit ua"></i><i class="lg-unit ru"></i>Unités UA / RU (secteur indicatif)</li></ul>
     <p>${frameDate ? `Carte du front au ${fmtDate(frameDate)} · ${SOURCE_FRONT}` : "Pas d'image du front à cette date pour cette zone."}</p>`;
 }
 
@@ -231,7 +232,7 @@ function drawerHtml(b: Battle, s: TwinState, units: Unit[], fires: FiresFile | n
 
 /** Caméra d'une bataille : inclinée, cadrée sur la zone (le relief se lit en oblique). */
 export function battleCamera(b: Pick<Battle, "center" | "radius_km">): Camera {
-  return { lon: b.center[0], lat: b.center[1] - 0.09, zoom: 10.35 - Math.log2(b.radius_km / 16), pitch: 58, bearing: -12 };
+  return { lon: b.center[0], lat: b.center[1] - 0.05, zoom: 10.3 - Math.log2(b.radius_km / 16), pitch: 56, bearing: -10 };
 }
 
 export function createBattleLens(): Lens {
@@ -272,7 +273,9 @@ export function createBattleLens(): Lens {
       ctx.scene.addLayers(BATTLE_POINT_LAYERS.slice(2));
     });
     ctx.scene.setSource("battle-loc", localityFeatures(b, t));
-    ctx.scene.addLayers(BATTLE_POINT_LAYERS.slice(0, 2));
+    // au-dessus des villes du fond de carte : celles-ci s'écartent des localités clés
+    ctx.scene.addLayers(BATTLE_POINT_LAYERS.slice(0, 2), "lbl-places-abroad");
+    ctx.scene.setFilter(BEFORE_LABELS, placesFilter(b.localities.map((l) => l.name)));
   };
   const renderUi = () => {
     const b = battle();
@@ -287,7 +290,8 @@ export function createBattleLens(): Lens {
     if (!kpiEl) {
       kpiEl = document.createElement("div");
       kpiEl.className = "tw-kpi";
-      kpiMarker = ctx.scene.addMarker(kpiEl, main ? [main.lon, main.lat] : b.center);
+      // au sud de la ville, côté territoire occupé : la ligne de front et le côté ukrainien restent dégagés
+      kpiMarker = ctx.scene.addMarker(kpiEl, main ? [main.lon, main.lat] : b.center, "top");
     }
     kpiEl.innerHTML = kpiCartouche(b, s.t, battleKpi(bf, b.since, s.t));
   };
@@ -302,6 +306,7 @@ export function createBattleLens(): Lens {
     fader?.clear();
     shown = undefined;
     ctx?.scene.removeLayers(BATTLE_POINT_LAYERS.map((l) => l.id));
+    ctx?.scene.setFilter(BEFORE_LABELS, placesFilter());
     kpiMarker?.remove();
     kpiMarker = null; kpiEl = null;
     ctx?.ui.tip(null);

@@ -1,6 +1,6 @@
 /* Jumeau 3D — vue satellite : carte plein écran, incrustations en verre dépoli. */
 .twin {
-  --glass: rgba(10, 14, 20, .64); --glass-strong: rgba(10, 14, 20, .82); --glass-line: rgba(255, 255, 255, .09);
+  --glass: rgba(10, 14, 20, .74); --glass-strong: rgba(10, 14, 20, .86); --glass-line: rgba(255, 255, 255, .09);
   --ru-c: #ff7663; --ua-c: #74b8ff; --cont-c: #d9b46a; --gap: 10px;
   position: fixed; inset: 0; overflow: hidden; font-size: 14px; color: #eef1f4;
 }
@@ -24,13 +24,14 @@
 .tw-exit { background: rgba(255, 255, 255, .08); border: 1px solid var(--glass-line); color: #fff; border-radius: 999px;
   padding: .18rem .65rem; cursor: pointer; font: inherit; font-size: .78rem; }
 .tw-exit:hover { background: rgba(255, 255, 255, .16); }
-.tw-kpis { display: flex; gap: 1.3rem; flex: 1; justify-content: center; min-width: 0; }
+.tw-kpis { display: flex; gap: 1.6rem; flex: 1; justify-content: center; min-width: 0; }
 .tw-kpis .kpi { display: grid; line-height: 1.15; min-width: 0; }
 .tw-kpis .kpi b { font-size: .98rem; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tw-kpis .kpi span { font-size: .68rem; color: #b6c0ca; white-space: nowrap; }
 .tw-kpis .kpi small { font-size: .6rem; color: #8b96a2; letter-spacing: .02em; }
-.tw-lenses { display: flex; gap: .1rem; flex: none; }
-.tw-lenses a, .tw-lenses span { padding: .26rem .55rem; border-radius: 999px; font-size: .78rem; color: #b6c0ca; text-decoration: none; }
+.tw-lenses { position: absolute; top: 3.95rem; left: var(--gap); z-index: 4; display: flex; gap: .15rem; padding: .18rem; border-radius: 999px;
+  background: var(--glass); border: 1px solid var(--glass-line); }
+.tw-lenses a, .tw-lenses span { display: inline-flex; align-items: center; line-height: 1.2; padding: .26rem .55rem; border-radius: 999px; font-size: .78rem; color: #b6c0ca; text-decoration: none; }
 .tw-lenses a:hover, .tw-lenses a:focus-visible { color: #fff; background: rgba(255, 255, 255, .08); }
 .tw-lenses a.active { color: #fff; background: rgba(90, 169, 230, .22); box-shadow: inset 0 0 0 1px rgba(90, 169, 230, .5); }
 .tw-lenses sup { color: #7d8894; } .tw-lenses .soon { opacity: .38; }
@@ -39,9 +40,9 @@
 .tw-details { background: rgba(90, 169, 230, .18); color: #fff; border: 1px solid rgba(90, 169, 230, .55); border-radius: 999px;
   padding: .3rem .85rem; cursor: pointer; font: inherit; font-size: .82rem; font-weight: 600; }
 .tw-details[aria-expanded=true] { background: rgba(90, 169, 230, .38); }
-.tw-fresh { position: absolute; top: 4.25rem; right: calc(var(--gap) + .4rem); z-index: 3; font-size: .68rem; color: #c3ccd5;
+.tw-fresh { position: absolute; top: 4.1rem; right: calc(var(--gap) + .4rem); z-index: 3; font-size: .68rem; color: #c3ccd5;
   text-shadow: 0 1px 3px #000; } .tw-fresh .warn { color: var(--warn); }
-.tw-mode { position: absolute; top: 4.4rem; left: var(--gap); z-index: 4; font-size: .76rem; padding: .25rem .6rem; border-radius: 8px;
+.tw-mode { position: absolute; top: 6.4rem; left: var(--gap); z-index: 4; font-size: .76rem; padding: .25rem .6rem; border-radius: 8px;
   background: rgba(60, 40, 5, .8); color: #ffd58a; border: 1px solid rgba(224, 168, 58, .6); max-width: 60ch; }
 
 /* Tiroir « Détails » */
@@ -90,10 +91,10 @@
 .tw-legend .lg-gain { background: rgba(255, 107, 87, .45); border: 1.5px solid #ff6b57; }
 .tw-legend .lg-lost { background: rgba(61, 155, 255, .45); border: 1.5px solid #8cc6ff; }
 .tw-legend .lg-unit { width: 12px; height: 9px; border: 1.5px solid; } .tw-legend .lg-unit.ua { background: #1c4f80; border-color: #7cc0ff; }
-.tw-legend .lg-unit.ru { width: 9px; height: 9px; transform: rotate(45deg) scale(.85); background: #7a2119; border-color: #ff8a7a; margin-left: .3rem; }
+.tw-legend .lg-unit.ru { width: 9px; height: 9px; transform: rotate(45deg) scale(.85); background: #7a2119; border-color: #ff8a7a; margin-left: -.15rem; }
 .tw-legend p { margin: .35rem 0 0; color: #b6c0ca; font-size: .66rem; }
 .tw-imagery { position: absolute; right: var(--gap); bottom: 6.3rem; z-index: 3; border-radius: 9px; padding: .28rem .6rem; font-size: .68rem;
-  max-width: min(46ch, 60vw); }
+  max-width: min(64ch, 60vw); }
 .tw-imagery b { font-weight: 600; }
 .twin .maplibregl-ctrl-bottom-right { bottom: 7.9rem; right: calc(var(--gap) - 10px); }
 .twin .maplibregl-ctrl-group { background: var(--glass-strong); border: 1px solid var(--glass-line); }
@@ -112,19 +113,20 @@
 .tw-timeline select { background: rgba(0, 0, 0, .35); color: #eef1f4; border: 1px solid var(--glass-line); border-radius: 7px;
   padding: .2rem .3rem; font: inherit; font-size: .76rem; }
 .tl-track { position: relative; display: grid; }
-.tl-track input[type=range] { width: 100%; margin: 0; accent-color: #ff6b57; }
+.tl-track input[type=range] { width: 100%; margin: 0; accent-color: #c9d6e2; }
 .tl-density { display: block; } .tl-strikes { fill: rgba(255, 154, 60, .7); } .tl-loc { fill: rgba(116, 184, 255, .75); } .tl-gap { fill: rgba(255, 255, 255, .07); }
 .tl-ends { display: flex; justify-content: space-between; font-size: .66rem; color: #a3acb6; }
 .tl-date { font-variant-numeric: tabular-nums; font-weight: 650; min-width: 7rem; text-align: right; }
 
 /* Cartouches des batailles (vue d'ensemble), ancrés au terrain */
-.tw-cart { display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.tw-cart { display: flex; flex-direction: column; align-items: center; pointer-events: none; z-index: 2; }
+.tw-cart.pin { z-index: 1; }
 .tw-cart button { pointer-events: auto; font: inherit; cursor: pointer; }
-.tw-cart-full { display: grid; justify-items: start; gap: .05rem; padding: .32rem .55rem .34rem .6rem; border-radius: 9px; color: #fff;
+.tw-cart-full { display: grid; justify-items: start; gap: 0; padding: .24rem .5rem .26rem .5rem; line-height: 1.25; border-radius: 9px; color: #fff;
   text-align: left; border-left: 3px solid #c3ccd5; max-width: 220px; transition: transform .15s ease, background .15s; }
 .tw-cart-full:hover, .tw-cart-full:focus-visible { background: var(--glass-strong); transform: translateY(-2px); }
-.tw-cart-full b { font-size: .8rem; font-weight: 650; white-space: nowrap; }
-.tw-cart-full .trend { font-size: .72rem; font-weight: 600; white-space: nowrap; }
+.tw-cart-full b { font-size: .76rem; font-weight: 650; white-space: nowrap; }
+.tw-cart-full .trend { font-size: .68rem; font-weight: 600; white-space: nowrap; }
 .tw-cart-full .trend.ru { color: var(--ru-c); } .tw-cart-full .trend.ua { color: var(--ua-c); } .tw-cart-full .trend.eq { color: #d6dde4; }
 .tw-cart-full small { font-size: .58rem; color: #9fabb7; white-space: nowrap; }
 .tw-cart:has(.trend.ru) .tw-cart-full { border-left-color: #ff5a43; } .tw-cart:has(.trend.ua) .tw-cart-full { border-left-color: #4aa3ff; }
@@ -139,7 +141,8 @@
 .tw-cart.pin .tw-cart-pin:hover { transform: scale(1.2); }
 
 /* Cartouche principal de la bataille */
-.tw-kpi { pointer-events: none; padding-bottom: 46px; }
+.tw-kpi { pointer-events: none; padding-top: 10px; }
+.tw-kpi::before { content: ""; display: block; width: 1.5px; height: 92px; margin: 0 auto; background: linear-gradient(rgba(255, 255, 255, .25), rgba(255, 255, 255, .85)); }
 .tw-kpi-card { pointer-events: auto; border-radius: 12px; padding: .5rem .7rem .45rem; min-width: 250px; font-size: .74rem;
   background: var(--glass-strong); }
 .tw-kpi-card header { display: grid; gap: .1rem; margin-bottom: .3rem; }
@@ -150,7 +153,7 @@
 .tw-kpi-card th, .tw-kpi-card td { padding: .12rem .3rem; text-align: right; font-weight: 400; white-space: nowrap; }
 .tw-kpi-card thead th { font-size: .62rem; color: #9fabb7; }
 .tw-kpi-card tbody th { text-align: left; color: #c3ccd5; padding-left: 0; }
-.tw-kpi-card small { display: block; margin-top: .3rem; font-size: .58rem; color: #93a0ad; max-width: 32ch; }
+.tw-kpi-card small { display: block; margin-top: .3rem; font-size: .58rem; color: #93a0ad; max-width: 44ch; }
 
 /* Infobulle (unités) */
 .tw-tip { position: absolute; top: 0; left: 0; z-index: 6; pointer-events: none; border-radius: 9px; padding: .4rem .55rem;
@@ -161,7 +164,7 @@
 
 @media (max-width: 1100px) {
   .tw-kpis .kpi span { display: none; }
-  .tw-lenses { overflow-x: auto; max-width: 30vw; }
+  .tw-lenses { overflow-x: auto; max-width: calc(100vw - 2 * var(--gap)); }
 }
 @media (max-width: 760px) {
   .tw-top { flex-wrap: wrap; gap: .4rem .8rem; }

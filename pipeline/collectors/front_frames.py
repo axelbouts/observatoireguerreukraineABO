@@ -30,9 +30,10 @@ OVERVIEW = (0.002, 4)     # tolérance de simplification (degrés), décimales ;
 BATTLE = (0.0005, 4)
 LEAD_WEEKS = 26
 BORDER_GAP = 0.03         # ≈ 2-3 km : écart toléré entre contour du front et frontière (contours d'oblasts grossiers)
-MIN_FRONT_KM = 25         # en deçà, un morceau collé à la frontière est un artefact de tracé…
-MIN_FRONT_DEPTH = 0.1     # … sauf s'il s'en éloigne de plus de ≈ 8 km (poche réelle)
+MIN_FRONT_KM = 28         # en deçà, un morceau collé à la frontière est un artefact de tracé (flèches littorales)…
+MIN_FRONT_DEPTH = 0.16    # … sauf s'il s'en éloigne de plus de ≈ 13 km (poche réelle)
 MIN_RING_KM = 10          # trous minuscules dans le territoire occupé : pas une ligne de front
+MIN_PART_KM = 2           # éclats de tracé isolés
 
 
 def simplify_layer(geom: BaseGeometry, tolerance: float, decimals: int) -> list:
@@ -72,7 +73,7 @@ def frontline(occ: BaseGeometry, border: BaseGeometry | None) -> BaseGeometry:
     keep = []
     for g in getattr(merged, "geoms", [merged]):
         km = GEOD.geometry_length(g) / 1000
-        if g.is_ring and km < MIN_RING_KM:
+        if km < MIN_PART_KM or (g.is_ring and km < MIN_RING_KM):
             continue
         if border is not None and km < MIN_FRONT_KM and \
                 max(border.distance(Point(c)) for c in g.coords) <= MIN_FRONT_DEPTH:
