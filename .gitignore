@@ -10,3 +10,4 @@ web/public/data/
 web/test-results/
 test-results/
 playwright-report/
+.claude/worktrees/
