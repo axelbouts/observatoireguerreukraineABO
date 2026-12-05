@@ -1,6 +1,6 @@
 # Observatoire de la guerre en Ukraine — Design
 
-Date : 2026-12-05 · Statut : en attente de validation
+Date : 2026-12-05 · Statut : validé
 
 ## 1. Intention
 
@@ -159,5 +159,5 @@ Chaque incrément est utilisable seul.
 
 - Pipeline Python, front Vite/TS + MapLibre, librairie de graphiques.
 - Fond de carte : tuiles OSM/OpenFreeMap.
-- **Hébergement** : site déployable n'importe où. Par défaut GitHub Pages si le dépôt est public, sinon Cloudflare Pages ou `npm run preview` en local.
+- **Hébergement** : GitHub Pages (dépôt public), déployé par `deploy.yml` après chaque collecte.
 - Seuils d'obsolescence par module, heuristique de dédoublonnage OSINT.
