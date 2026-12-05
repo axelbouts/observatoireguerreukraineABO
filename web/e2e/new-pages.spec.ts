@@ -7,9 +7,9 @@ function watch(page: Page): string[] {
   return errors;
 }
 
-test("l'accueil est la page par défaut et résume front, batailles, frappes", async ({ page }) => {
+test("la synthèse classique résume front, batailles, frappes", async ({ page }) => {
   const errors = watch(page);
-  await page.goto("/");
+  await page.goto("/#/synthese");
   await expect(page.locator("h2")).toHaveText("Ce qui a changé");
   await expect(page.locator(".card h3").first()).toContainText("Front");
   await expect(page.locator(".card", { hasText: "Batailles" })).toBeVisible();

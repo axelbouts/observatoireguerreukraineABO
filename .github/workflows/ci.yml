@@ -38,3 +38,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Budget du code de la scène 3D
+        run: npm run budget
+      - name: Navigateur pour les parcours de bout en bout
+        run: npx playwright install --with-deps chromium
+      - name: Parcours de bout en bout (dont budgets de données et de première image)
+        run: npm run e2e -- --trace off

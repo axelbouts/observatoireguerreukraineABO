@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "budget": "node scripts/budget.mjs"
   },
   "dependencies": {
     "@deck.gl/core": "^9.4.2",
