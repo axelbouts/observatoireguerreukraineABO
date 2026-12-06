@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  DS_TYPES, drawerHtml, FORT_LAYER, fortFeatures, fortLayerSpecs, legendHtml, lineColor, recentChange,
-  sourceLine, toggleLayer, WIDTH_STOPS, type FortificationsFile, type FortificationsHistory,
+  cellsInView, detailFeatures, DS_TYPES, drawerHtml, FORT_LAYER, fortFeatures, fortLayerSpecs, legendHtml, lineColor,
+  recentChange, sourceLine, toggleLayer, WIDTH_STOPS, type FortDetail, type FortificationsFile, type FortificationsHistory,
 } from "./fortifications";
 
 const km = (first: number, second: number, rear: number) => ({ first, second, rear, total: first + second + rear });
@@ -54,6 +54,30 @@ describe("fortifications", () => {
     expect(fortFeatures(null).features).toEqual([]);
   });
 
+  it("tracé découpé : vue d'ensemble sous le zoom de détail, cellules de détail au-delà", () => {
+    const specs = fortLayerSpecs(false, 9);
+    expect(specs.map((x) => x.id)).toEqual(["fort-casing", "fort-line", "fort-d-casing", "fort-d-line"]);
+    expect(specs.slice(0, 2).every((x) => (x as { maxzoom?: number; source?: string }).maxzoom === 9 && (x as { source?: string }).source === "fort")).toBe(true);
+    expect(specs.slice(2).every((x) => (x as { minzoom?: number }).minzoom === 9 && (x as { source?: string }).source === "fort-d")).toBe(true);
+    expect(JSON.stringify(fortLayerSpecs(true, 9)[3])).toContain("\"band\"");
+    const fc = detailFeatures([FILE.lines, { first: { teeth: [[[37.8, 48.5], [37.81, 48.51]]] }, second: {}, rear: {} }]);
+    expect(fc.features.map((f) => [f.properties!.band, f.properties!.type])).toEqual(
+      [["rear", "teeth"], ["first", "trenches"], ["first", "ditches"], ["first", "teeth"]]);
+  });
+
+  it("cellules de détail chargées seulement au zoom de détail et près de la vue", () => {
+    const d: FortDetail = { min_zoom: 9, cell_zoom: 7, cells: [
+      { id: "77-44", bbox: [37.2, 47.6, 38.9, 49.0] }, { id: "75-45", bbox: [32.0, 45.9, 34.5, 47.4] },
+      { id: "80-42", bbox: [42.5, 50.9, 44.0, 52.2] },
+    ] };
+    const kost = { lon: 37.7, lat: 48.53 };
+    expect(cellsInView(d, { ...kost, zoom: 8.9 })).toEqual([]);
+    expect(cellsInView(null, { ...kost, zoom: 13 })).toEqual([]);
+    expect(cellsInView(d, { ...kost, zoom: 13 })).toEqual(["77-44"]);
+    expect(cellsInView(d, { ...kost, zoom: 9 })).toEqual(["77-44"]);           // ≈ ± 4° à ce zoom : pas Kherson
+    expect(cellsInView(d, { lon: 35.5, lat: 47.5, zoom: 9 })).toEqual(["77-44", "75-45"]);
+  });
+
   it("couches natives : liseré sombre sous le trait coloré par bande", () => {
     const specs = fortLayerSpecs();
     expect(specs.map((s) => s.id)).toEqual(["fort-casing", "fort-line"]);
@@ -94,6 +118,9 @@ describe("fortifications", () => {
     ] };
     expect(recentChange(h)).toEqual({ from: "2026-12-07", to: "2026-12-13", delta: { first: 1.5, second: 0, rear: -1, total: 0.5 } });
     expect(recentChange({ points: h.points.slice(1, 3) })).toBeNull();
+    // changement de zoom des tuiles (10 → 12) : pas comparable, aucune évolution affichée
+    const z = { points: [...h.points, { date: "2026-12-14", source_sha256: "c".repeat(64), km: km(30, 40, 50), method: "tiles", zoom: 12 }] };
+    expect(recentChange(z)).toBeNull();
     expect(recentChange(null)).toBeNull();
   });
 
@@ -109,5 +136,8 @@ describe("fortifications", () => {
     expect(html).toContain("indépendant");
     expect(html).toContain("mis à jour le 5 déc");
     expect(html).toContain("Premier relevé");
+    expect(html).toContain("zoom 10 (≈ 50 m par pixel)");
+    expect(drawerHtml({ ...FILE, tiles: { ...FILE.tiles!, zoom: 12 } }, null)).toContain("zoom 12 (≈ 13 m par pixel)");
+    expect(legendHtml(true, false, { ...FILE, tiles: { ...FILE.tiles!, zoom: 12 } })).toContain("précision ≈ 13 m");
   });
 });

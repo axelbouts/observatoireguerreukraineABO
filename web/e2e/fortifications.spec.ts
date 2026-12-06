@@ -28,6 +28,8 @@ test("couche « Fortifications russes » : lignes filtrées et typées à tous l
   await expect(legend).toContainText("filtré par l'Observatoire");
   await expect(legend).not.toContainText("Première ligne");
   await expect.poll(() => fetched.some((u) => u.endsWith("front/fortifications.json"))).toBe(true);
+  const cellFetched = () => fetched.some((u) => /front\/fortifications\/\d+-\d+\.json$/.test(u));
+  expect(cellFetched()).toBe(false); // vue d'ensemble : pas de cellule de détail
 
   // option « Profondeur depuis le front » : couleur par bande
   const depth = legend.locator("[data-layer=fortd]");
@@ -55,6 +57,8 @@ test("couche « Fortifications russes » : lignes filtrées et typées à tous l
     await page.locator(".maplibregl-ctrl-zoom-in").click();
     await page.waitForTimeout(600);
   }
+  // au zoom de bataille : la cellule de détail (tracé du zoom 12) est chargée à la demande
+  await expect.poll(cellFetched).toBe(true);
 
   // éteindre la couche retire aussi l'option de profondeur
   await page.goto("/#lens=front&t=2026-12-04&layers=fort,fortd");

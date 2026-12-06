@@ -44,6 +44,7 @@ RULES = [
     ("strikes/logistics.json", "strikes_logistics.schema.json"),
     ("front/fortifications.json", "fortifications.schema.json"),
     ("front/fortifications_history.json", "fortifications_history.schema.json"),
+    ("front/fortifications/*.json", "fortifications_cell.schema.json"),
 ]
 
 

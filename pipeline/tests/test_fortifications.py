@@ -81,21 +81,39 @@ def sources(tiles=False):
     return {"fortifications": {"name": "DeepStateMap (lignes de défense)", "declared_by": "independent", "urls": urls}}
 
 
-def run(tmp_path, raw, today=date(2026, 12, 6), tiles=False, fetch=None):
+def run(tmp_path, raw, today=date(2026, 12, 6), tiles=False, fetch=None, split_bytes=F.SPLIT_GZIP_BYTES):
     ctx = Context(data_dir=tmp_path, today=today, sources=sources(tiles), fetch=fetch or (lambda url: raw))
-    files = FortificationsCollector(pause=0).collect(ctx)
+    files = FortificationsCollector(pause=0, split_bytes=split_bytes).collect(ctx)
     return files, json.loads((tmp_path / "front" / "fortifications.json").read_text())
 
 
-def tile_fetch(raw_vector, log, fail=False):
+def _blank_tile():
+    buf = io.BytesIO()
+    Image.new("RGBA", (128, 128), (0, 0, 0, 0)).save(buf, "WEBP", lossless=True)
+    return buf.getvalue()
+
+
+BLANK = _blank_tile()
+# tuiles z10 encrées dans les tests : l'une à cheval sur la ligne de contact (37,27–37,62° E), l'autre en zone occupée
+INKED_Z10 = {(618, 355), (619, 355)}
+
+
+def tile_fetch(raw_vector, log, fail=False, fail_zoom=None):
+    """Tuile réelle pour les tuiles z10 de INKED_Z10 et toutes les tuiles filles demandées ; vide ailleurs."""
     def fetch(url):
         log.append(url)
         if "/trenches/" in url:
-            if fail:
+            z, x, y = (int(v) for v in url.split("/trenches/")[1].removesuffix(".webp").split("/"))
+            if fail or z == fail_zoom:
                 raise OSError("refusé")
-            return Fetched(TILE, {"Last-Modified": "Thu, 03 Dec 2026 02:00:02 GMT"})
+            inked = z > 10 or (x, y) in INKED_Z10
+            return Fetched(TILE if inked else BLANK, {"Last-Modified": "Thu, 03 Dec 2026 02:00:02 GMT"})
         return raw_vector
     return fetch
+
+
+def zooms(log):
+    return [int(u.split("/trenches/")[1].split("/")[0]) for u in log if "/trenches/" in u]
 
 
 def all_points(out):
@@ -139,8 +157,9 @@ def test_drops_everything_ukrainian_even_without_a_front_line(tmp_path):
     assert out["stats"]["km"]["total"] == 0 and all(not v for v in out["lines"].values())
 
 
-def test_simplify_removes_jitter_below_20_m_and_rounds():
-    # 101 points alignés avec un bruit de ≈ 5 m : il ne reste que les extrémités
+def test_simplify_removes_jitter_below_tolerance_and_rounds():
+    assert F.SIMPLIFY_BY_ZOOM[12] == 10 and F.DECIMALS_BY_ZOOM[12] == 5 and F.SIMPLIFY_BY_ZOOM[10] == 20
+    # 101 points alignés avec un bruit de ≈ 4 m : il ne reste que les extrémités (tolérance de 10 m, zoom 12)
     coords = [(37.0 + i * 0.001, 48.0 + (0.00004 if i % 2 else 0)) for i in range(101)]
     out = simplify_m(to_m(LineString(coords)))
     assert len(out) == 1 and len(out[0]) == 2
@@ -163,6 +182,60 @@ def test_tile_list_covers_occupied_area_plus_30_km():
     assert any(b.contains(Point(37.5 - 0.27, 48.0)) for b in covered)
     assert not any(b.contains(Point(37.5 - 0.8, 48.0)) for b in covered)
     assert tiles_for(tile_area(box(0, 0, 0, 0).buffer(0))) == []
+
+
+def test_tile_area_adds_russian_border_belt_only():
+    occ, ua = box(37.5, 47.5, 38.5, 48.5), box(30, 45, 39, 52)
+    area = tile_area(occ, ukraine_deg=ua)
+    assert area.contains(Point(39.5, 50.0))        # Russie, ≈ 35 km de la frontière, loin de la zone occupée
+    assert area.contains(Point(35.0, 52.4))        # Russie au nord (Koursk, Briansk)
+    assert not area.contains(Point(40.0, 50.0))    # ≈ 70 km de la frontière
+    assert not area.contains(Point(31.0, 52.3))    # à l'ouest du tripoint : Biélorussie
+    assert not area.contains(Point(35.0, 44.8))    # mer Noire, au sud de la ceinture
+    assert not area.contains(Point(34.0, 49.0))    # Ukraine tenue, loin de la zone occupée
+    # sans contours de l'Ukraine : la zone occupée élargie seule
+    assert tile_area(occ).equals(tile_area(occ, ukraine_deg=None))
+
+
+def test_tiles_entirely_in_ukrainian_held_territory_are_not_read():
+    occ, ua = box(37.5, 47.5, 38.5, 48.5), box(30, 45, 39, 52)
+    skip = F.held_area(to_m(occ), to_m(ua))
+    area = tile_area(occ, ukraine_deg=ua)
+    all_tiles, kept = tiles_for(area, 10), tiles_for(area, 10, skip)
+    assert len(kept) < len(all_tiles)
+    for x, y in set(all_tiles) - set(kept):
+        b = box(*tile_bounds(10, x, y))
+        assert ua.contains(b) and to_m(b).distance(to_m(occ)) > 1000   # en Ukraine tenue, loin de la zone occupée
+    # une tuile à cheval sur la ligne de contact est gardée, comme une tuile en Russie
+    assert (618, 355) in kept and any(tile_bounds(10, x, y)[0] > 39 for x, y in kept)
+
+
+def test_ink_blocks_mark_inked_quarters_with_margin():
+    m = np.zeros((512, 512), dtype=bool)
+    m[10:20, 10:20] = True                      # bloc (0, 0)
+    m[300, 260] = True                          # bloc (2, 2)
+    m[383, 250] = True                          # bloc (2, 1), à 6 px du bloc (2, 2) : marge
+    b = F.ink_blocks({"trenches": m, "teeth": np.zeros_like(m)})
+    assert b.shape == (4, 4)
+    assert {(int(r), int(c)) for r, c in zip(*np.nonzero(b), strict=True)} == {(0, 0), (2, 2), (2, 1), (3, 1), (3, 2)}
+    assert not F.ink_blocks({"trenches": np.zeros_like(m)}).any()
+
+
+def test_child_tiles_only_under_inked_blocks_and_inside_area():
+    blocks = np.zeros((4, 4), dtype=bool)
+    blocks[1, 2] = True                         # ligne 1, colonne 2
+    index = {(618, 355): blocks}
+    world = box(-180, -85, 180, 85)
+    assert F.child_tiles(index, 10, 12, world) == [(618 * 4 + 2, 355 * 4 + 1)]
+    assert F.child_tiles(index, 10, 11, world) == [(618 * 2 + 1, 355 * 2)]
+    full = {(618, 355): np.ones((4, 4), dtype=bool)}
+    assert len(F.child_tiles(full, 10, 12, world)) == 16 and len(F.child_tiles(full, 10, 11, world)) == 4
+    # hors de la zone, ou entièrement dans la zone à ignorer : non lues
+    w, s_, e, n = tile_bounds(10, 618, 355)
+    west_half = box(w, s_, (w + e) / 2 - 1e-6, n)
+    kids = F.child_tiles(full, 10, 12, west_half)
+    assert len(kids) == 8 and all(x - 618 * 4 < 2 for x, _ in kids)
+    assert len(F.child_tiles(full, 10, 12, world, skip=west_half.buffer(1e-3))) == 8
 
 
 def test_tile_bounds_match_web_mercator():
@@ -198,28 +271,110 @@ def test_fetch_tiles_refuses_more_than_the_cap():
         F.fetch_tiles(ctx, TILE_URL, [(0, i) for i in range(F.MAX_TILES + 1)], pause=0)
 
 
+def _detailed(monkeypatch, max_children=None, fail_zoom=None):
+    if max_children is not None:
+        monkeypatch.setattr(F, "MAX_CHILDREN", max_children)
+    log = []
+    ctx = Context(data_dir=Path("."), today=date(2026, 12, 6), sources={},
+                  fetch=tile_fetch(b"", log, fail_zoom=fail_zoom))
+    typed, meta = F.fetch_detailed(ctx, TILE_URL, box(37.5, 47.5, 38.5, 48.5), pause=0)
+    return typed, meta, log
+
+
+def test_detail_pass_reads_zoom_12_children_of_inked_tiles_only(monkeypatch):
+    typed, meta, log = _detailed(monkeypatch)
+    z = zooms(log)
+    n10 = len(tiles_for(box(37.5, 47.5, 38.5, 48.5), 10))
+    assert z[:n10] == [10] * n10 and set(z[n10:]) == {12}
+    assert meta["zoom"] == 12 and meta["index_count"] == n10 and meta["index_inked"] == len(INKED_Z10)
+    # filles des seules tuiles encrées (au plus 16 chacune), toutes dans leurs parents
+    kids = {tuple(int(v) for v in u.split("/trenches/12/")[1].removesuffix(".webp").split("/")) for u in log[n10:]}
+    assert 0 < len(kids) <= 16 * len(INKED_Z10) and meta["count"] == len(kids)
+    assert {(x // 4, y // 4) for x, y in kids} <= INKED_Z10
+    assert typed["ditches"].length > 0 and meta["last_modified"] == "2026-12-03"
+
+
+def test_detail_pass_falls_back_to_zoom_11_then_keeps_zoom_10(monkeypatch):
+    _, meta, log = _detailed(monkeypatch, max_children=8)        # trop de filles au zoom 12 : zoom 11
+    assert meta["zoom"] == 11 and set(zooms(log)) == {10, 11} and meta["count"] <= 8
+    _, meta, log = _detailed(monkeypatch, max_children=1)        # trop aussi au zoom 11 : tracé du zoom 10
+    assert meta["zoom"] == 10 and set(zooms(log)) == {10}
+    typed, meta, log = _detailed(monkeypatch, max_children=3000, fail_zoom=12)   # passe fine refusée : zoom 10
+    assert meta["zoom"] == 10 and typed["ditches"].length > 0
+    assert zooms(log).count(12) == 2                             # abandon au-delà de 2 % d'échecs (min. 1)
+
+
 # --- Collecteur en mode tuiles ---------------------------------------------------------------------------------------
 
 def test_tiles_mode_is_typed_safe_and_dated(tmp_path):
     raw = setup(tmp_path)
     log = []
     files, out = run(tmp_path, raw, tiles=True, fetch=tile_fetch(raw, log))
-    n = len(tiles_for(tile_area(box(37.5, 47.5, 38.5, 48.5))))
-    assert len(log) == n and all("/trenches/10/" in u for u in log)   # zoom 10, jamais le vecteur de 2024
+    occ, ua = box(37.5, 47.5, 38.5, 48.5), box(30, 45, 39, 52)
+    n = len(tiles_for(tile_area(occ, ukraine_deg=ua), 10, F.held_area(to_m(occ), to_m(ua))))
+    z = zooms(log)
+    assert z.count(10) == n and z.count(12) > 0 and not any(u.endswith(".geojson") for u in log)
     assert out["method"] == "tiles" and out["source_date"] == "2026-12-03"
-    assert out["tiles"]["count"] == n and out["tiles"]["missing"] == 0 and out["tiles"]["fetched"] == "2026-12-06"
+    t = out["tiles"]
+    assert t["zoom"] == 12 and t["index_count"] == n and t["count"] == z.count(12)
+    assert t["missing"] == 0 and t["fetched"] == "2026-12-06"
     by_type = out["stats"]["by_type"]
     assert set(by_type) == set(F.TYPES)
     assert by_type["ditches"]["total"] > 0 and by_type["teeth"]["total"] > 0 and by_type["trenches"]["total"] > 0
     assert out["stats"]["km"]["total"] == pytest.approx(sum(v["total"] for v in by_type.values()), abs=0.5)
     assert set(out["stats"]["sectors"]["Test"]["by_type"]) == set(F.TYPES)
+    assert out["detail"] is None                       # petit tracé : tout dans le fichier principal
     # règle de sécurité : rien en territoire tenu par l'Ukraine au-delà de 500 m de la zone occupée
-    occ_m = to_m(box(37.5, 47.5, 38.5, 48.5))
-    ukr_m = to_m(box(30, 45, 39, 52))
-    for p in all_points(out):
+    occ_m, ukr_m = to_m(occ), to_m(ua)
+    pts = all_points(out)
+    for p in pts:
         pm = to_m(p)
         assert pm.distance(occ_m) <= 510 or pm.distance(ukr_m) >= 2990
     assert validate_files(tmp_path, [str(f.relative_to(tmp_path)) for f in files]) == []
+    hist = json.loads((tmp_path / "front" / "fortifications_history.json").read_text())
+    assert hist["points"][-1]["zoom"] == 12
+
+
+def test_large_output_is_split_into_overview_and_detail_cells(tmp_path):
+    raw = setup(tmp_path)
+    log = []
+    files, out = run(tmp_path, raw, tiles=True, fetch=tile_fetch(raw, log), split_bytes=0)
+    d = out["detail"]
+    assert d["min_zoom"] == 9 and d["cell_zoom"] == 7 and d["cells"]
+    cells = {c["id"]: json.loads((tmp_path / "front" / "fortifications" / f"{c['id']}.json").read_text())
+             for c in d["cells"]}
+    assert sorted(str(f.relative_to(tmp_path)) for f in files[2:]) == sorted(
+        f"front/fortifications/{c}.json" for c in cells)
+    assert validate_files(tmp_path, [str(f.relative_to(tmp_path)) for f in files]) == []
+    # le détail porte tout le tracé (les km), la vue d'ensemble est allégée
+    detail_km = sum(F.km(c) for cell in cells.values() for band in cell["lines"].values() for c in band.values())
+    overview_pts = len(all_points(out))
+    detail_pts = sum(len(line) for cell in cells.values() for band in cell["lines"].values()
+                     for c in band.values() for line in c)
+    assert detail_km == pytest.approx(out["stats"]["km"]["total"], rel=0.01) and overview_pts < detail_pts
+    for c in d["cells"]:                                 # emprise : chaque tracé de la cellule y tient
+        w, s_, e, n = c["bbox"]
+        for band in cells[c["id"]]["lines"].values():
+            for coords in band.values():
+                assert all(w - 1e-4 <= p[0] <= e + 1e-4 and s_ - 1e-4 <= p[1] <= n + 1e-4 for ln in coords for p in ln)
+    # règle de sécurité appliquée au détail aussi
+    occ_m, ukr_m = to_m(box(37.5, 47.5, 38.5, 48.5)), to_m(box(30, 45, 39, 52))
+    for cell in cells.values():
+        for band in cell["lines"].values():
+            for coords in band.values():
+                for p in (Point(q) for ln in coords for q in ln):
+                    assert to_m(p).distance(occ_m) <= 510 or to_m(p).distance(ukr_m) >= 2990
+    # le lendemain, sans relire les tuiles : mêmes km, repris du détail ; une cellule obsolète est supprimée
+    stale = tmp_path / "front" / "fortifications" / "1-1.json"
+    stale.write_text("{}")
+    n = len(log)
+    _, again = run(tmp_path, raw, today=date(2026, 12, 7), tiles=True, fetch=tile_fetch(raw, log), split_bytes=0)
+    assert len(log) == n and again["detail"]["cells"] == d["cells"] and not stale.exists()
+    assert again["stats"]["km"]["total"] == pytest.approx(out["stats"]["km"]["total"], rel=0.02)
+    # sous le seuil : plus de détail, les fichiers de cellules disparaissent
+    _, small = run(tmp_path, raw, today=date(2026, 12, 8), tiles=True, fetch=tile_fetch(raw, log))
+    assert small["detail"] is None and not list((tmp_path / "front" / "fortifications").glob("*.json"))
+    assert small["stats"]["km"]["total"] == pytest.approx(out["stats"]["km"]["total"], rel=0.02)
 
 
 def test_tiles_are_reread_at_most_weekly_and_fallback_on_failure(tmp_path):

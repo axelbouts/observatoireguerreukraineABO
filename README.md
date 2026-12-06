@@ -48,7 +48,7 @@ drones.
 | Frappes sur la logistique (couche `logistique`) | frappes déjà publiées (sites pétroliers revendiqués, fil OSINT), classées par mots-clés (`pipeline/collectors/logistics.py`), à la ville citée par la source — jamais de site actif localisé ; feu FIRMS à ≤ 3 km et ± 2 jours = « feu confirmé par satellite » ; `data/strikes/logistics.json` | camp de la source |
 | Guerre hybride en Europe | The Record, EUvsDisinfo, Notes from Poland, ERR, LRT English, Yle News ; fils OSINT et géopolitique ; saisie `data/hybrid/incidents.yaml` | camp de la source |
 | Brouillage GNSS (GPS) mesuré en Europe | [GPSJam.org](https://gpsjam.org) (John Wiseman), à partir des données [ADS-B Exchange](https://www.adsbexchange.com) | indépendant |
-| Fortifications russes | DeepStateMap (tuiles typées à jour, vectorisées au zoom 10 ; secours : `simple_trenches.geojson` de 2024) | indépendant |
+| Fortifications russes | DeepStateMap (tuiles typées à jour, vectorisées au zoom 12 ; secours : `simple_trenches.geojson` de 2024) | indépendant |
 
 ## Architecture
 
@@ -152,28 +152,42 @@ antichars, cyan dents de dragon, magenta caponnières, noir autres (bloc `defenc
   bande avec l'option « Profondeur depuis le front » (`layers=fort,fortd`). Les tuiles raster de DeepStateMap ne sont
   jamais affichées ni demandées par le navigateur (hôte retiré de la CSP) : elles ne peuvent pas être filtrées, et un
   contrôle de 60 tuiles z10 y a trouvé ≈ 5,6 % de l'encre hors de la règle de sécurité (zone frontalière de Soumy).
-  Contrepartie : en bataille, le tracé est plus grossier (≈ 50 m, pixel du zoom 10). La légende date le tracé
-  (« mis à jour le … », en-tête `Last-Modified` le plus récent des tuiles lues).
-- **Données** (`pipeline/collectors/fortifications.py`, après `front_frames`) : vectorisation des tuiles à jour au
-  zoom 10 (≈ 50 m par pixel), limitée aux tuiles qui touchent le territoire occupé (dernière image du théâtre) élargi de
-  30 km (≈ 410 tuiles, plafond 1 000), lues une à une (pause 0,2 s). Pixels opaques classés par la couleur la plus
-  proche de la palette (filigrane gris/blanc semi-transparent ignoré), traits amincis à un pixel (Zhang-Suen), pixels
-  voisins reliés en lignes, puis passage en lon/lat. Les tuiles sont relues au plus une fois par semaine (rythme de la
-  source) ; entre-temps les lignes déjà filtrées sont reprises et reclassées avec le front du jour. Une requête
-  conditionnelle par tuile (`If-Modified-Since`) supposerait de garder les tracés bruts entre deux collectes, donc des
-  positions ukrainiennes : on ne le fait pas. Si les tuiles sont illisibles : sortie précédente, à défaut l'ancien
-  vecteur non typé `simple_trenches.geojson` (mars 2024).
+  Le tracé est celui du zoom 12 (≈ 13 m par pixel). Le fichier principal (≈ 0,8 Mo, ≈ 200 Ko gzip) ne porte qu'une vue
+  d'ensemble simplifiée à ≈ 60 m, dessinée sous le zoom 9 ; à partir du zoom 9 (bataille comprise), les cellules de
+  détail proches de la vue (`data/front/fortifications/<x>-<y>.json`, tuiles web Mercator du zoom 7, ≈ 2,3 Mo et
+  ≈ 530 Ko gzip en tout, 11 cellules) sont chargées à la demande. Le découpage n'a lieu qu'au-delà de 400 Ko gzip ;
+  sinon tout reste dans le fichier principal (`detail: null`). La légende date le tracé (« mis à jour le … »,
+  en-tête `Last-Modified` le plus récent des tuiles lues).
+- **Données** (`pipeline/collectors/fortifications.py`, après `front_frames`) : zone de lecture = territoire occupé
+  (dernière image du théâtre, Crimée comprise) élargi de 30 km, plus la Russie à moins de 60 km de l'Ukraine
+  (ceintures de Briansk, Koursk, Belgorod, Rostov ; à l'est du tripoint avec la Biélorussie, au nord de la mer Noire).
+  Les tuiles entièrement en territoire tenu par l'Ukraine (où le filtre retirerait tout) ne sont pas lues. Deux passes,
+  tuiles lues une à une (pause 0,2 s) : **index** au zoom 10 (≈ 450 tuiles, ≈ 145 encrées), puis seulement les tuiles
+  filles du zoom 12 sous un quart de tuile z10 contenant de l'encre typée (marge de 8 px) : ≈ 1 000 tuiles ; au zoom 11
+  si elles dépassaient 3 000, tracé du zoom 10 gardé si la passe fine échoue (plafond dur de 4 000 tuiles par passe,
+  abandon au-delà de 2 % d'échecs). ≈ 1 480 requêtes, ≈ 16 min, une fois par semaine. Pixels opaques classés par la
+  couleur la plus proche de la palette (filigrane gris/blanc semi-transparent ignoré), traits amincis à un pixel
+  (Zhang-Suen), pixels voisins reliés en lignes, puis passage en lon/lat. Les tuiles sont relues au plus une fois par
+  semaine (rythme de la source) ; entre-temps les lignes déjà filtrées (détail compris) sont reprises et reclassées
+  avec le front du jour. Une requête conditionnelle par tuile (`If-Modified-Since`) supposerait de garder les tracés
+  bruts entre deux collectes, donc des positions ukrainiennes : on ne le fait pas. Si les tuiles sont illisibles :
+  sortie précédente, à défaut l'ancien vecteur non typé `simple_trenches.geojson` (mars 2024).
 - **Classement** : découpe de chaque tracé selon sa distance à la ligne de contact (`frontline`), en mètres (LAEA
-  Europe) : **première ligne** < 5 km, **deuxième ligne** 5–25 km, **arrière** > 25 km. Simplification ≈ 20 m,
-  4 décimales (≈ 0,9 Mo, ≈ 190 Ko gzip). Km par type × bande, par secteur (`data/forces/sectors.geojson`) et au total ;
-  `fortifications_history.json` garde un point par collecte (km par bande et par type, empreinte des tuiles).
+  Europe) : **première ligne** < 5 km, **deuxième ligne** 5–25 km, **arrière** > 25 km. Simplification ≈ 10 m,
+  5 décimales (zoom 12 ; 20 m et 4 décimales si le tracé retombe au zoom 10). Km par type × bande, par secteur
+  (`data/forces/sectors.geojson`) et au total ; `fortifications_history.json` garde un point par collecte (km par
+  bande et par type, empreinte des tuiles, zoom : l'évolution affichée ne compare que des relevés du même zoom).
+  Passage du zoom 10 au zoom 12 (6 décembre 2026) : 5 287 → 6 653 km (tranchées 2 499 → 3 072, fossés 1 644 → 1 947,
+  dents de dragon 1 115 → 1 562, caponnières 22 → 58), dont ≈ 205 km dus à la ceinture russe, le reste à la résolution.
 - **Règle de sécurité** (impérative, testée) : on ne cartographie jamais de positions ukrainiennes. Ne restent que les
   morceaux en territoire occupé (à 500 m près : imprécision des tracés) ou en Russie (au-delà de 3 km des contours,
-  grossiers, de l'Ukraine). La règle s'applique à tout ce qui est affiché comme à tout ce qui est compté.
+  grossiers, de l'Ukraine). La règle s'applique à tout ce qui est affiché comme à tout ce qui est compté, vue
+  d'ensemble et cellules de détail.
 - **Limites** : c'est la cartographie de DeepStateMap, ni exhaustive ni vérifiée par nous. Les longueurs sont mesurées
   sur une image (symboles de quelques pixels, tirets reliés, tracés coupés aux bords des tuiles) : ordre de grandeur,
-  comparable d'une semaine à l'autre plutôt qu'exact. Seules les fortifications à moins de 30 km de la zone occupée sont
-  comptées (pas les lignes plus profondes en Russie). La bande d'un tracé change avec la ligne de front.
+  comparable d'une semaine à l'autre plutôt qu'exact. L'index du zoom 10 peut omettre une petite position isolée
+  absente du rendu z10 d'un quart de tuile vide. Pas de lignes en Russie au-delà de 60 km de l'Ukraine (ni plus de
+  30 km de la zone occupée). La bande d'un tracé change avec la ligne de front.
 
 ## Brouillage GPS mesuré (`data/hybrid/gnss_*.json`)
 

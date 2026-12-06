@@ -3,7 +3,9 @@
  *
  * Seules les lignes vectorisées par le pipeline sont dessinées, à tous les zooms et dans tous les modes : tirées des
  * tuiles à jour de DeepStateMap puis passées au filtre de sécurité (rien en territoire tenu par l'Ukraine). Les tuiles
- * raster elles-mêmes ne sont jamais affichées : elles ne peuvent pas être filtrées. Précision ≈ 50 m (pixel du zoom 10).
+ * raster elles-mêmes ne sont jamais affichées : elles ne peuvent pas être filtrées. Précision ≈ 13 m (pixel du zoom 12).
+ * Si le tracé est lourd, le fichier principal ne porte qu'une vue d'ensemble allégée (zoom de carte < `detail.min_zoom`) ;
+ * au-delà, les cellules de détail (`front/fortifications/<x>-<y>.json`) proches de la vue sont chargées à la demande.
  * Couleurs typées de DeepStateMap (orange tranchées, jaune fossés antichars, cyan dents de dragon, magenta
  * caponnières, noir autres) ; option « Profondeur depuis le front » (`layers=fort,fortd`) : couleur par bande —
  * première ligne (< 5 km), deuxième ligne (5–25 km), arrière (> 25 km).
@@ -31,13 +33,19 @@ export interface FortificationsFile {
   method: "tiles" | "vector-2024";
   /** Dernière modification du tracé (en-tête Last-Modified des tuiles) ou date du vecteur de secours. */
   source_date: string;
-  tiles: { zoom: number; count: number; missing: number; fetched: string; last_modified: string | null } | null;
+  tiles: { zoom: number; count: number; missing: number; fetched: string; last_modified: string | null; index_count?: number } | null;
   types: FortType[];
-  lines: Record<Band, Partial<Record<FortType, ML>>>;
+  /** Tracé complet, ou vue d'ensemble allégée si `detail` est présent. */
+  lines: BandLines;
+  /** Détail par cellule (tuile web Mercator du zoom `cell_zoom`), chargé à partir du zoom de carte `min_zoom`. */
+  detail?: FortDetail | null;
   stats: { km: Km; by_type: Partial<Record<FortType, Km>>; sectors: Record<string, Km & { by_type?: Partial<Record<FortType, number>> }> };
 }
+export type BandLines = Record<Band, Partial<Record<FortType, ML>>>;
+export interface FortDetail { min_zoom: number; cell_zoom: number; cells: { id: string; bbox: [number, number, number, number] }[] }
+export interface FortCellFile { updated: string; cell: string; lines: BandLines }
 export interface FortificationsHistory {
-  points: { date: string; source_sha256: string; km: Km; method?: string; by_type?: Partial<Record<FortType, number>> }[];
+  points: { date: string; source_sha256: string; km: Km; method?: string; zoom?: number; by_type?: Partial<Record<FortType, number>> }[];
 }
 
 export const BAND_LABEL: Record<Band, string> = { first: "Première ligne", second: "Deuxième ligne", rear: "Arrière" };
@@ -60,6 +68,10 @@ const TYPE_LABEL: Record<FortType, string> = {
   ...Object.fromEntries(DS_TYPES.map((t) => [t.id, t.label])) as Record<FortType, string>, untyped: "Non typé (2024)",
 };
 const SRC = "fort";
+const DETAIL_SRC = "fort-d";
+/** Taille du pixel (m, vers 48° N) selon le zoom des tuiles lues. */
+const PIXEL_M: Record<number, number> = { 10: 50, 11: 25, 12: 13 };
+export const precisionM = (zoom: number | undefined) => PIXEL_M[zoom ?? 10] ?? 50;
 export const DECLARER = "DeepStateMap (source indépendante)";
 
 /** Ajoute ou retire une couche de la liste de l'adresse (ordre conservé, sans doublon). */
@@ -70,14 +82,31 @@ export function toggleLayer(layers: string[], id: string, on: boolean): string[]
 
 /** Une entité par bande et par type (propriétés `band`, `type`), arrière d'abord : la première ligne est dessinée par-dessus. */
 export function fortFeatures(f: Pick<FortificationsFile, "lines"> | null): GeoJSON.FeatureCollection {
-  if (!f) return { type: "FeatureCollection", features: [] };
+  return detailFeatures(f ? [f.lines] : []);
+}
+
+/** Entités de plusieurs tracés (cellules de détail), même ordre : arrière d'abord. */
+export function detailFeatures(parts: BandLines[]): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = [];
   for (const band of [...BANDS].reverse()) {
-    for (const [type, coordinates] of Object.entries(f.lines[band] ?? {})) {
-      if (coordinates?.length) features.push({ type: "Feature", properties: { band, type }, geometry: { type: "MultiLineString", coordinates } });
+    for (const lines of parts) {
+      for (const [type, coordinates] of Object.entries(lines[band] ?? {})) {
+        if (coordinates?.length) features.push({ type: "Feature", properties: { band, type }, geometry: { type: "MultiLineString", coordinates } });
+      }
     }
   }
   return { type: "FeatureCollection", features };
+}
+
+/** Marge de la vue (pixels de part et d'autre du centre) : large, la caméra peut être inclinée. */
+const VIEW_HALF_PX = 1600;
+/** Cellules de détail utiles pour une caméra : aucune sous `min_zoom`, sinon celles qui touchent la vue (avec marge). */
+export function cellsInView(d: FortDetail | null | undefined, cam: { lon: number; lat: number; zoom: number }): string[] {
+  if (!d || cam.zoom < d.min_zoom) return [];
+  const dLon = (360 / (512 * 2 ** cam.zoom)) * VIEW_HALF_PX;
+  const dLat = dLon * Math.cos((cam.lat * Math.PI) / 180);
+  const [w, s, e, n] = [cam.lon - dLon, cam.lat - dLat, cam.lon + dLon, cam.lat + dLat];
+  return d.cells.filter(({ bbox: [x0, y0, x1, y1] }) => x0 <= e && x1 >= w && y0 <= n && y1 >= s).map((c) => c.id);
 }
 
 const byBand = (m: Record<Band, number | string>) =>
@@ -92,26 +121,33 @@ const CASING_PAD = 1.6;
 const zoomWidth = (f: (w: number) => unknown) =>
   ["interpolate", ["linear"], ["zoom"], ...WIDTH_STOPS.flatMap(([z, w]) => [z, f(w)])] as unknown as number;
 
-/** Lignes vectorisées et filtrées, à tous les zooms, sur un liseré sombre (clair sous les « autres », noirs). */
-export function fortLayerSpecs(depth = false): LayerSpecification[] {
-  return [
-    { id: "fort-casing", type: "line", source: SRC, layout: { "line-join": "round", "line-cap": "round" },
+/**
+ * Lignes vectorisées et filtrées sur un liseré sombre (clair sous les « autres », noirs). Sans `detail`, à tous les
+ * zooms ; avec, la vue d'ensemble s'arrête à `split` et les couches de détail (`fort-d-*`) prennent le relais.
+ */
+export function fortLayerSpecs(depth = false, split?: number): LayerSpecification[] {
+  const pair = (prefix: string, source: string, zoom: { minzoom?: number; maxzoom?: number }): LayerSpecification[] => [
+    { id: `${prefix}-casing`, type: "line", source, ...zoom, layout: { "line-join": "round", "line-cap": "round" },
       paint: { "line-color": ["match", ["get", "type"], "other", "#e6e6e6", "#120c06"] as unknown as string, "line-opacity": 0.7,
                "line-width": zoomWidth((w) => ["+", ["*", byBand(BAND_WIDTH), w], CASING_PAD]) } },
-    { id: "fort-line", type: "line", source: SRC, layout: { "line-join": "round", "line-cap": "round" },
+    { id: `${prefix}-line`, type: "line", source, ...zoom, layout: { "line-join": "round", "line-cap": "round" },
       paint: { "line-color": lineColor(depth), "line-opacity": lineOpacity(depth),
                "line-width": zoomWidth((w) => ["*", byBand(BAND_WIDTH), w]) } },
   ];
+  if (split === undefined) return pair("fort", SRC, {});
+  return [...pair("fort", SRC, { maxzoom: split }), ...pair("fort-d", DETAIL_SRC, { minzoom: split })];
 }
 
-const ALL_LAYERS = ["fort-casing", "fort-line"];
+const ALL_LAYERS = ["fort-casing", "fort-line", "fort-d-casing", "fort-d-line"];
+const LINE_LAYERS = ["fort-line", "fort-d-line"];
 
-/** Variation depuis le relevé précédent d'un autre tracé (empreinte différente, même méthode) ; null sinon. */
+/** Variation depuis le relevé précédent d'un autre tracé (empreinte différente, même méthode, même zoom) ; null sinon. */
 export function recentChange(h: FortificationsHistory | null): { from: string; to: string; delta: Km } | null {
   const pts = h?.points ?? [];
   const b = pts.at(-1);
   if (!b) return null;
-  const a = [...pts].reverse().find((p) => p.source_sha256 !== b.source_sha256 && (p.method ?? "vector-2024") === (b.method ?? "vector-2024"));
+  const a = [...pts].reverse().find((p) => p.source_sha256 !== b.source_sha256 && (p.method ?? "vector-2024") === (b.method ?? "vector-2024")
+    && (p.zoom ?? 10) === (b.zoom ?? 10));
   if (!a) return null;
   const delta = Object.fromEntries((["first", "second", "rear", "total"] as const)
     .map((k) => [k, Math.round((b.km[k] - a.km[k]) * 10) / 10])) as Km;
@@ -129,7 +165,7 @@ export function sourceLine(f: Pick<FortificationsFile, "method" | "source_date">
 }
 
 /** Bouton de la couche et, allumée : types (ou bandes avec l'option de profondeur), option, date du tracé. */
-export function legendHtml(on: boolean, depth: boolean, f: Pick<FortificationsFile, "method" | "source_date"> | null): string {
+export function legendHtml(on: boolean, depth: boolean, f: Pick<FortificationsFile, "method" | "source_date" | "tiles"> | null): string {
   const btn = `<button type="button" class="tw-layer-toggle${on ? " on" : ""}" data-layer="${FORT_LAYER}" aria-pressed="${on}">
     <span class="tw-switch" aria-hidden="true"></span>Fortifications russes</button>`;
   if (!on) return btn;
@@ -139,7 +175,7 @@ export function legendHtml(on: boolean, depth: boolean, f: Pick<FortificationsFi
   const bands = depth ? `<p class="tw-fort-sub">Couleur par bande :</p><ul class="tw-fort-bands">${BANDS
     .map((b) => `<li>${swatch(BAND_COLOR[b])}${BAND_LABEL[b]} <span class="muted">${BAND_RANGE[b]}</span></li>`).join("")}</ul>` : "";
   return `${btn}${depth ? "" : types}${sub}${bands}<p class="tw-fort-date">${sourceLine(f)} ; vectorisé et filtré par l'Observatoire
-    (territoire occupé et Russie seulement, précision ≈ 50 m)</p><p>Fortifications : ${DECLARER}</p>`;
+    (territoire occupé et Russie seulement, précision ≈ ${precisionM(f?.tiles?.zoom ?? 12)} m)</p><p>Fortifications : ${DECLARER}</p>`;
 }
 
 /** Bloc du tiroir : km par type × bande, par secteur, et évolution depuis le tracé précédent. */
@@ -163,7 +199,7 @@ export function drawerHtml(f: FortificationsFile, h: FortificationsHistory | nul
     <p class="src">${ch ? `Depuis le ${fmtDate(ch.from)} : ${signed(ch.delta.total)} km (1re ligne ${signed(ch.delta.first)}, 2e ${signed(ch.delta.second)}, arrière ${signed(ch.delta.rear)}).`
       : first ? `Premier relevé le ${fmtDate(first)} : les nouvelles constructions apparaîtront aux prochaines mises à jour de la source.` : ""}</p>
     <p class="src">${sourceLine(f)}. ${DECLARER}, déclarant : indépendant.
-      ${f.method === "tiles" ? `Longueurs mesurées par l'Observatoire sur les tuiles du zoom ${f.tiles?.zoom ?? 10} (≈ 50 m par pixel), approximatives.` : ""}
+      ${f.method === "tiles" ? `Longueurs mesurées par l'Observatoire sur les tuiles du zoom ${f.tiles?.zoom ?? 10} (≈ ${precisionM(f.tiles?.zoom)} m par pixel), approximatives.` : ""}
       Profondeur depuis la ligne de contact au ${fmtDate(f.front_date)}. Seules les fortifications en territoire occupé ou en Russie sont comptées.</p>`;
 }
 
@@ -174,6 +210,10 @@ export function createFortificationsLens(): Lens {
   let loading: Promise<void> | null = null;
   let shown = false;
   let depthShown = false;
+  /** Cellules de détail chargées (ou en cours), et celles actuellement dans la source de détail. */
+  const cells = new Map<string, Promise<BandLines | null>>();
+  let cellKey = "";
+  let offMove: (() => void) | null = null;
 
   const isOn = (s: TwinState) => s.layers.includes(FORT_LAYER);
   const isDepth = (s: TwinState) => isOn(s) && s.layers.includes(DEPTH_LAYER);
@@ -191,6 +231,29 @@ export function createFortificationsLens(): Lens {
     loadJSON<FortificationsHistory>("front/fortifications_history.json").catch(() => null),
   ]).then(([f, h]) => { data = f; history = h; });
 
+  /** Charge les cellules de détail proches de la vue et remplace la source de détail si l'ensemble a changé. */
+  const syncDetail = () => {
+    if (!ctx || !shown || !data?.detail) return;
+    const ids = cellsInView(data.detail, ctx.scene.camera());
+    const key = ids.join(",");
+    if (!ids.length || key === cellKey) return;
+    cellKey = key;
+    for (const id of ids) {
+      if (!cells.has(id)) cells.set(id, loadJSON<FortCellFile>(`front/fortifications/${id}.json`).then((c) => c?.lines ?? null).catch(() => null));
+    }
+    void Promise.all(ids.map((id) => cells.get(id)!)).then((parts) => {
+      if (!ctx || !shown || cellKey !== key) return;
+      ctx.scene.setSource(DETAIL_SRC, detailFeatures(parts.filter((p): p is BandLines => !!p)));
+    });
+  };
+  const hide = () => {
+    ctx?.scene.removeLayers(ALL_LAYERS);
+    offMove?.();
+    offMove = null;
+    shown = depthShown = false;
+    cellKey = "";
+  };
+
   const render = async (s: TwinState) => {
     if (!ctx) return;
     const { scene, ui } = ctx;
@@ -198,8 +261,7 @@ export function createFortificationsLens(): Lens {
     const depth = isDepth(s);
     ui.legendExtra.innerHTML = legendHtml(on, depth, data);
     if (!on) {
-      scene.removeLayers(ALL_LAYERS);
-      shown = depthShown = false;
+      hide();
       ui.drawerExtra.innerHTML = "";
       return;
     }
@@ -208,12 +270,19 @@ export function createFortificationsLens(): Lens {
     const d = isDepth(ctx.store.get());
     if (!shown && data) {
       scene.setSource(SRC, fortFeatures(data));
-      scene.addLayers(fortLayerSpecs(d));
+      if (data.detail) scene.setSource(DETAIL_SRC, detailFeatures([]));
+      scene.addLayers(fortLayerSpecs(d, data.detail?.min_zoom));
       shown = true;
       depthShown = d;
+      if (data.detail) {
+        offMove = scene.onMove(syncDetail);
+        syncDetail();
+      }
     } else if (shown && d !== depthShown) {
-      scene.setPaint("fort-line", "line-color", lineColor(d));
-      scene.setPaint("fort-line", "line-opacity", lineOpacity(d));
+      for (const id of LINE_LAYERS) {
+        scene.setPaint(id, "line-color", lineColor(d));
+        scene.setPaint(id, "line-opacity", lineOpacity(d));
+      }
       depthShown = d;
     }
     ui.legendExtra.innerHTML = legendHtml(true, d, data);
@@ -233,9 +302,8 @@ export function createFortificationsLens(): Lens {
     },
     deactivate() {
       ctx?.ui.legendExtra.removeEventListener("click", onClick);
-      ctx?.scene.removeLayers(ALL_LAYERS);
+      hide();
       ctx = null;
-      shown = depthShown = false;
     },
   };
 }
