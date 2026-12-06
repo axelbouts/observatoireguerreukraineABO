@@ -44,6 +44,8 @@ drones.
 | Grandes batailles | zones et localités clés `data/battles/battles.yaml` × carte DeepStateMap | indépendant |
 | Localités changeant de mains | OpenStreetMap (Overpass, cache 90 j `data/geo/settlements.json`) × DeepStateMap | indépendant |
 | Feux détectés par satellite | NASA FIRMS, VIIRS 48 h (fichiers publics sans clé) | indépendant |
+| Directions d'attaque (couche `attaques`) | flèches DeepStateMap `{icon=arrow_N}`, cap = N × 22,5° (sens horaire, arrow_16 = nord), `data/front/attack_directions/` | indépendant |
+| Frappes sur la logistique (couche `logistique`) | frappes déjà publiées (sites pétroliers revendiqués, fil OSINT), classées par mots-clés (`pipeline/collectors/logistics.py`), à la ville citée par la source — jamais de site actif localisé ; feu FIRMS à ≤ 3 km et ± 2 jours = « feu confirmé par satellite » ; `data/strikes/logistics.json` | camp de la source |
 | Guerre hybride en Europe | The Record, EUvsDisinfo, Notes from Poland, ERR, LRT English, Yle News ; fils OSINT et géopolitique ; saisie `data/hybrid/incidents.yaml` | camp de la source |
 | Brouillage GNSS (GPS) mesuré en Europe | [GPSJam.org](https://gpsjam.org) (John Wiseman), à partir des données [ADS-B Exchange](https://www.adsbexchange.com) | indépendant |
 

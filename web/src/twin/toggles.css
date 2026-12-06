@@ -1,0 +1,17 @@
+/* Couches facultatives (légende) et blocs du tiroir ajoutés par les couches */
+.tw-layers { margin-top: .45rem; padding-top: .4rem; border-top: 1px solid var(--glass-line); display: grid; gap: .2rem; max-width: 17rem; }
+.tw-layers-title { margin: 0; font-size: .62rem; text-transform: uppercase; letter-spacing: .08em; color: #9fb0c0; }
+.tw-layer label { display: flex; align-items: center; gap: .4rem; cursor: pointer; color: #e7ecf1; }
+.tw-layer input { margin: 0; accent-color: #ff5a45; }
+.tw-layer .tw-slot { display: none; padding: .1rem 0 .15rem 1.3rem; color: #b6c0ca; font-size: .66rem; }
+.tw-layer.on .tw-slot:not(:empty) { display: block; }
+.tw-slot .lg-row { display: flex; align-items: center; gap: .35rem; margin: .1rem 0; }
+.tw-slot .lg-arrow { width: 14px; height: 14px; flex: none; }
+.tw-slot .lg-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; display: inline-block; }
+.tw-slot .lg-dot.fire { background: transparent; border: 2px solid #fff; width: 7px; height: 7px; }
+.tw-slot .lg-types { display: grid; gap: 0; }
+.tw-drawer-extra:empty { display: none; }
+.tw-drawer-extra table.tw-table td.decl { color: #9fb0c0; font-size: .72rem; }
+.tw-drawer-extra .tw-logi-list li { margin: .25rem 0; }
+.tw-drawer-extra .lg-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: .3rem; vertical-align: middle; }
+@media (max-width: 700px) { .tw-layer .tw-slot { display: none !important; } }

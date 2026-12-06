@@ -6,12 +6,15 @@ import { escapeHtml, fmtDate } from "../labels";
 import type { StrikesFile } from "../strikes/aggregate";
 import { imageryCredit, imageryLabel } from "./basemap";
 import { createFrameCache } from "./frames";
+import { createAttacksLens } from "./lenses/attacks";
 import { createBattleLens } from "./lenses/battle";
 import { createFrontLens } from "./lenses/front";
+import { createLogisticsLens } from "./lenses/logistics";
 import type { Lens, LensContext, LensUi } from "./lenses/types";
 import { createScene, hasWebGL2, sceneMode } from "./scene";
 import { createStore, parseHash, toHash, type LensId, type TwinState } from "./state";
 import { density, MIN_T, mountTimeline } from "./timeline";
+import { mountToggles } from "./toggles";
 import { freshnessIssues } from "../freshness";
 import "./twin.css";
 
@@ -68,9 +71,9 @@ export async function startTwin(root: HTMLElement, meta: Meta, opts: { isCurrent
       <div class="tw-mode" hidden></div>
       <aside class="tw-drawer" id="tw-drawer" aria-label="Détails" aria-hidden="true">
         <button type="button" class="tw-drawer-close" aria-label="Fermer les détails">×</button>
-        <div class="tw-drawer-body"></div>
+        <div class="tw-drawer-body"><div class="tw-drawer-main"></div><div class="tw-drawer-extra"></div></div>
       </aside>
-      <div class="tw-legend" aria-label="Légende"></div>
+      <div class="tw-legend" aria-label="Légende"><div class="tw-legend-main"></div><div class="tw-layers"></div></div>
       <div class="tw-card" hidden></div>
       <div class="tw-imagery" aria-live="polite"></div>
       <div class="tw-tip" role="tooltip" hidden></div>
@@ -145,9 +148,9 @@ export async function startTwin(root: HTMLElement, meta: Meta, opts: { isCurrent
 
   const tipEl = $(".tw-tip");
   const ui: LensUi = {
-    drawer: $(".tw-drawer-body"),
+    drawer: $(".tw-drawer-main"),
     setKpis: (html) => { $(".tw-kpis").innerHTML = html; },
-    setLegend: (html) => { $(".tw-legend").innerHTML = html; },
+    setLegend: (html) => { $(".tw-legend-main").innerHTML = html; },
     setCard(html) {
       const card = $(".tw-card");
       card.hidden = !html;
@@ -164,12 +167,24 @@ export async function startTwin(root: HTMLElement, meta: Meta, opts: { isCurrent
       tipEl.style.transform = `translate(${Math.round(at.x + 14)}px, ${Math.round(at.y + 14)}px)`;
     },
     openDrawer,
+    slot(id, where) {
+      const box = $(where === "legend" ? ".tw-layers" : ".tw-drawer-extra");
+      const sel = `[data-slot="${CSS.escape(id)}"]`;
+      let el = box.querySelector<HTMLElement>(sel);
+      if (!el) {
+        el = document.createElement("div");
+        el.dataset.slot = id;
+        box.append(el);
+      }
+      return el;
+    },
   };
   const setDate = (t: string) => { $(".tw-date").textContent = fmtDate(t); };
   setDate(initial.t);
 
   const nav = $(".tw-lenses");
   nav.innerHTML = lensBar(initial.lens);
+  const offToggles = mountToggles($(".tw-layers"), store);
   const timeline = mountTimeline($(".tw-timeline"), store, {
     maxT, firstFrame: dates[0] ?? null,
     density: density(strikes?.days ?? null, loc, MIN_T, maxT, 160),
@@ -177,11 +192,13 @@ export async function startTwin(root: HTMLElement, meta: Meta, opts: { isCurrent
 
   // pas d'attente du fond de carte : tiroir et frise n'en dépendent pas
   const ctx: LensContext = { scene, store, frames, ui, meta };
-  const lenses: Lens[] = [createFrontLens(), createBattleLens(), ...(opts.extraLenses ?? []).map((f) => f())];
+  const lenses: Lens[] = [createFrontLens(), createBattleLens(), createAttacksLens(), createLogisticsLens(),
+    ...(opts.extraLenses ?? []).map((f) => f())];
   const teardown = () => {
     window.clearTimeout(basemapTimer);
     window.removeEventListener("keydown", onKey, true);
     offBadge();
+    offToggles();
     timeline.destroy();
     lenses.forEach((l) => l.deactivate());
     scene.destroy();

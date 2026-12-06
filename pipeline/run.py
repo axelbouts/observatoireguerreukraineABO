@@ -19,6 +19,7 @@ from pipeline.collectors.geopolitics import GeopoliticsCollector
 from pipeline.collectors.gnss import GnssJammingCollector
 from pipeline.collectors.hybrid import HybridCollector
 from pipeline.collectors.localities import LocalitiesCollector
+from pipeline.collectors.logistics import LogisticsStrikesCollector
 from pipeline.collectors.losses import (
     DronesProductionCollector,
     GeoHighlightsCollector,
@@ -59,7 +60,7 @@ def build_collectors(sources: dict) -> list[Collector]:
     return collectors + [WeeklyFront(), LocalitiesCollector(), StatementsCollector(), DronesProductionCollector(),
                          OsintCollector(), GeopoliticsCollector(), GeoHighlightsCollector(), ForcesCollector(),
                          BattlesCollector(), BattleForcesCollector(), FrontFramesCollector(),
-                         HybridCollector(), RussianOilStrikesCollector()]
+                         HybridCollector(), RussianOilStrikesCollector(), LogisticsStrikesCollector()]
 
 
 def make_context(data_dir: Path, sources: dict) -> Context:

@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from pipeline.collectors.attack_directions import attack_file, load_occupied, write_attack_index
 from pipeline.core import Context, source_ref, write_json_atomic
 from pipeline.geo.normalize import classify_deepstate, dissolve, simplify, to_geojson
 
@@ -15,6 +16,7 @@ log = logging.getLogger(__name__)
 DAILY_WINDOW_DAYS = 60
 RETENTION_DAYS = 365
 MAX_DOWNLOADS = 400
+MAX_ARROW_BACKFILL = 40  # snapshots déjà stockés re-téléchargés par exécution pour en extraire les flèches
 
 
 def _created(item: dict[str, Any]) -> datetime:
@@ -102,9 +104,24 @@ def _stored_ids(front_dir: Path, today: date) -> dict[date, int]:
     return out
 
 
+def latest_of_day(history: list[dict[str, Any]]) -> dict[str, int]:
+    """Id du dernier snapshot publié de chaque jour (celui que `pick_daily_snapshots` retient)."""
+    best: dict[str, dict[str, Any]] = {}
+    for item in history:
+        if not item.get("status", True):
+            continue
+        d = _created(item).date().isoformat()
+        if d not in best or _created(item) > _created(best[d]):
+            best[d] = item
+    return {d: it["id"] for d, it in best.items()}
+
+
 class DeepStateCollector:
     name = "front_deepstate"
     data_date: str | None = None
+
+    def __init__(self, max_arrow_backfill: int = MAX_ARROW_BACKFILL):
+        self.max_arrow_backfill = max_arrow_backfill
 
     def collect(self, ctx: Context) -> list[Path]:
         src = ctx.sources["deepstate"]
@@ -133,9 +150,37 @@ class DeepStateCollector:
             write_json_atomic(path, snap)
             ids[day.isoformat()] = sid
             written.append(path)
+            try:
+                written.append(self._write_arrows(front, raw, src, day))
+            except Exception as exc:  # les flèches sont un à-côté : le front reste écrit
+                log.warning("flèches du %s ignorées : %s", day, exc)
         if todo and not written:
             raise ValueError(f"aucun snapshot lisible ({failures[0]})")
         prune_daily(daily, ctx.today)
+        written += self._backfill_arrows(ctx, front, src, history)
+        written.append(write_attack_index(front, ctx.today))
         stored = sorted(p.stem for p in daily.glob("*.geojson"))
         self.data_date = stored[-1] if stored else None
-        return written + [write_index(front, ids)]
+        return [p for p in written if p.exists()] + [write_index(front, ids)]
+
+    @staticmethod
+    def _write_arrows(front: Path, raw: dict[str, Any], src: dict[str, Any], day: date) -> Path:
+        path = front / "attack_directions" / f"{day.isoformat()}.json"
+        occupied = load_occupied(front / "daily" / f"{day.isoformat()}.geojson")
+        write_json_atomic(path, attack_file(raw, src, day, occupied))
+        return path
+
+    def _backfill_arrows(self, ctx: Context, front: Path, src: dict[str, Any], history: list) -> list[Path]:
+        """Flèches des jours stockés avant leur extraction : snapshot re-téléchargé (du plus récent au plus ancien)."""
+        adir = front / "attack_directions"
+        ids = latest_of_day(history)
+        missing = sorted((p.stem for p in (front / "daily").glob("*.geojson")
+                          if not (adir / f"{p.stem}.json").exists() and p.stem in ids), reverse=True)
+        out = []
+        for d in missing[:self.max_arrow_backfill]:
+            try:
+                raw = json.loads(ctx.fetch(src["urls"]["snapshot"].format(id=ids[d])))
+                out.append(self._write_arrows(front, raw, src, date.fromisoformat(d)))
+            except Exception as exc:  # une flèche manquante n'empêche pas la collecte du front
+                log.warning("flèches du %s ignorées : %s", d, exc)
+        return out

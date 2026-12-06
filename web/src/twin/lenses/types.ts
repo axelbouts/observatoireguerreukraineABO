@@ -18,12 +18,14 @@ export interface LensUi {
   /** Infobulle près du pointeur (null pour la cacher). */
   tip(html: string | null, at?: { x: number; y: number }): void;
   openDrawer(open?: boolean): void;
+  /** Emplacement persistant d'une couche facultative : sous sa case dans la légende, ou bloc du tiroir « Détails ». */
+  slot(id: string, where: "legend" | "drawer"): HTMLElement;
 }
 
 export interface LensContext { scene: Scene; store: Store; frames: FrameCache; ui: LensUi; meta: Meta }
 
 export interface Lens {
-  id: LensId | "bataille";
+  id: LensId | "bataille" | "couche";
   label: string;
   activate(ctx: LensContext): Promise<void>;
   update(s: TwinState, prev: TwinState): Promise<void>;
