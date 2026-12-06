@@ -15,6 +15,17 @@ class FetchError(Exception):
     pass
 
 
+class Fetched(bytes):
+    """Corps de la réponse (des `bytes` ordinaires) qui garde aussi ses en-têtes (`Last-Modified`…)."""
+
+    headers: dict[str, str]
+
+    def __new__(cls, body: bytes, headers: dict[str, str] | None = None) -> Fetched:
+        obj = super().__new__(cls, body)
+        obj.headers = {k.lower(): v for k, v in (headers or {}).items()}
+        return obj
+
+
 def allowed_hosts_from(sources: dict[str, Any]) -> set[str]:
     return {h for s in sources.values() for h in s.get("hosts", [])}
 
@@ -49,7 +60,7 @@ def make_fetch(
                     if size > max_bytes:
                         raise FetchError(f"taille maximale dépassée ({max_bytes} octets) : {url}")
                     chunks.append(chunk)
-                return b"".join(chunks)
+                return Fetched(b"".join(chunks), dict(resp.headers))
         raise FetchError(f"trop de redirections : {url}")
 
     return fetch

@@ -19,6 +19,13 @@ def test_ok_returns_bytes():
     assert f("https://a.org/x") == b"hello"
 
 
+def test_response_keeps_headers():
+    lm = "Thu, 03 Dec 2026 02:00:02 GMT"
+    f = make_fetch({"a.org"}, transport=transport({"https://a.org/x": (200, {"Last-Modified": lm}, b"hi")}))
+    body = f("https://a.org/x")
+    assert isinstance(body, bytes) and body == b"hi" and body.headers["last-modified"] == lm
+
+
 def test_http_scheme_rejected():
     f = make_fetch({"a.org"}, transport=transport({}))
     with pytest.raises(FetchError, match="https"):

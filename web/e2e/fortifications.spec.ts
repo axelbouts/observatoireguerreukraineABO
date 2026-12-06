@@ -3,47 +3,67 @@ import { expect, test } from "./tiles";
 
 const ready = (page: Page) => expect(page.locator(".tw-drawer-body h2")).toContainText(/\S/, { timeout: 20_000 });
 
-test("couche « Fortifications russes » : chargée à la demande, légende, tiroir, tracé détaillé en bataille", async ({ page, tiles }) => {
+test("couche « Fortifications russes » : lignes filtrées et typées à tous les zooms, jamais de tuiles DeepStateMap, option de profondeur, tiroir", async ({ page, tiles }) => {
   test.slow(); // vol de caméra et relief en rendu logiciel (SwiftShader)
   const errors: string[] = [];
   page.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(String(e)));
   const fetched: string[] = [];
-  page.on("request", (r) => { if (/fortifications/.test(r.url())) fetched.push(r.url()); });
+  page.on("request", (r) => { if (/fortifications|deepstatemap/.test(r.url())) fetched.push(r.url()); });
 
   await page.goto("/#lens=front&t=2026-12-04");
   await ready(page);
-  const toggle = page.locator(".tw-legend [data-layer=fort]");
+  const legend = page.locator(".tw-legend");
+  const toggle = legend.locator("[data-layer=fort]");
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
-  await expect(page.locator(".tw-legend")).not.toContainText("Première ligne");
+  await expect(legend).not.toContainText("Tranchées");
   expect(fetched).toEqual([]); // rien n'est chargé tant que la couche est éteinte
 
+  // vue d'ensemble : lignes typées vectorisées (fichier chargé à la demande) ; légende typée et datée
   await toggle.click();
   await expect(page).toHaveURL(/layers=fort/);
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".tw-legend")).toContainText("Première ligne");
-  await expect(page.locator(".tw-legend")).toContainText("DeepStateMap");
+  for (const t of ["Tranchées", "Fossés (antichars)", "Dents de dragon", "Caponnières", "Autres"]) await expect(legend).toContainText(t);
+  await expect(legend).toContainText("Tracé DeepStateMap, mis à jour le 6 décembre 2026");
+  await expect(legend).toContainText("filtré par l'Observatoire");
+  await expect(legend).not.toContainText("Première ligne");
+  await expect.poll(() => fetched.some((u) => u.endsWith("front/fortifications.json"))).toBe(true);
+
+  // option « Profondeur depuis le front » : couleur par bande
+  const depth = legend.locator("[data-layer=fortd]");
+  await depth.click();
+  await expect(page).toHaveURL(/layers=fort,fortd/);
+  await expect(depth).toHaveAttribute("aria-pressed", "true");
+  await expect(legend).toContainText("Première ligne");
+  await depth.click();
+  await expect(page).not.toHaveURL(/fortd/);
+
   await page.locator("button.tw-details").click();
-  await expect(page.locator(".tw-drawer-fort")).toContainText("Fortifications russes");
-  await expect(page.locator(".tw-drawer-fort")).toContainText("indépendant");
-  expect(fetched.some((u) => u.endsWith("front/fortifications.json"))).toBe(true);
+  const drawer = page.locator(".tw-drawer-fort");
+  await expect(drawer).toContainText("Fortifications russes");
+  await expect(drawer).toContainText("Dents de dragon");
+  await expect(drawer).toContainText("1re ligne");
+  await expect(drawer).toContainText("indépendant");
   await page.locator(".tw-drawer-close").click();
 
-  // bataille, de près : le tracé détaillé et typé de DeepStateMap s'ajoute (hôte intercepté localement)
+  // bataille, au zoom par défaut puis de plus près : toujours les seules lignes filtrées, aucune tuile DeepStateMap
   await page.goto("/#lens=front&t=2026-12-04&battle=kostiantynivka&layers=fort");
   await ready(page);
-  await expect(page.locator(".tw-legend")).toContainText("Dents de dragon");
+  await expect(legend).toContainText("Dents de dragon");
   await expect(page).toHaveURL(/cam=[\d.]+,[\d.]+,10\.\d/, { timeout: 15_000 }); // fin du vol vers la bataille (zoom ≈ 10,3)
   for (let i = 0; i < 2; i++) {
     await page.locator(".maplibregl-ctrl-zoom-in").click();
     await page.waitForTimeout(600);
   }
-  await expect.poll(() => tiles.served["st2.deepstatemap.live"] ?? 0, { timeout: 15_000 }).toBeGreaterThan(0);
-  await expect(page.locator(".maplibregl-ctrl-attrib-inner")).toContainText("Fortifications : DeepStateMap", { timeout: 15_000 });
 
-  await page.locator(".tw-legend [data-layer=fort]").click();
-  await expect(page).not.toHaveURL(/layers=fort/);
-  await expect(page.locator(".tw-legend")).not.toContainText("Dents de dragon");
+  // éteindre la couche retire aussi l'option de profondeur
+  await page.goto("/#lens=front&t=2026-12-04&layers=fort,fortd");
+  await ready(page);
+  await expect(legend).toContainText("Première ligne");
+  await legend.locator("[data-layer=fort]").click();
+  await expect(page).not.toHaveURL(/layers=/);
+  await expect(legend).not.toContainText("Dents de dragon");
+  expect(fetched.filter((u) => /deepstatemap/.test(u))).toEqual([]);
   expect(tiles.outside).toEqual([]);
   expect(errors).toEqual([]);
 });

@@ -1,6 +1,6 @@
 /**
  * Tuiles de test : les hôtes d'imagerie (EOX, Esri), de relief (AWS Terrarium) et d'étiquettes (OpenFreeMap)
- * et de fortifications (DeepStateMap) sont interceptés et servis localement, pour que la CI ne dépende d'aucun tiers. Toute autre requête sortante
+ * sont interceptés et servis localement, pour que la CI ne dépende d'aucun tiers. Toute autre requête sortante
  * est bloquée et relevée dans `outside`.
  */
 import { readFileSync } from "node:fs";
@@ -11,7 +11,6 @@ const dir = resolve(import.meta.dirname, "tiles");
 const file = (name: string) => readFileSync(resolve(dir, name));
 const SAT = file("sat.jpg");
 const TERRAIN = file("terrain.png");
-const TRENCHES = file("trenches.webp");
 const FONTS: Record<string, Buffer> = {
   "Noto Sans Regular": file("fonts/noto-sans-regular-0-255.pbf"),
   "Noto Sans Bold": file("fonts/noto-sans-bold-0-255.pbf"),
@@ -35,10 +34,6 @@ function serve(route: Route, log: TileLog): Promise<void> | null {
   if (url.host === "s3.amazonaws.com" && url.pathname.startsWith("/elevation-tiles-prod/terrarium/")) {
     count("terrain");
     return route.fulfill({ status: 200, body: TERRAIN, contentType: "image/png" });
-  }
-  if (url.host === "st2.deepstatemap.live" && url.pathname.startsWith("/trenches/")) {
-    count(url.host); // tracé détaillé des fortifications (mode bataille, zoom ≥ 12)
-    return route.fulfill({ status: 200, body: TRENCHES, contentType: "image/webp" });
   }
   if (url.host === "tiles.openfreemap.org") {
     count(url.host);

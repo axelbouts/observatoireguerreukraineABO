@@ -14,8 +14,13 @@
 .twin i.lg-fort { display: inline-block; flex: none; width: 18px; height: 4px; border-radius: 2px; vertical-align: middle;
   box-shadow: 0 0 0 1px rgba(18, 12, 6, .8); }
 .tw-legend p.tw-fort-sub { margin: .35rem 0 0; color: #d6dde4; font-size: .68rem; }
+.tw-legend .tw-layer-toggle.tw-sub { margin-top: .35rem; font-weight: 500; font-size: .7rem; }
+.tw-legend p.tw-fort-date { margin: .35rem 0 0; color: #e6ebf0; font-size: .68rem; }
+.tw-fort-matrix { font-size: .78rem; }
+.tw-fort-matrix th { font-weight: 600; color: #b9c2cb; font-size: .7rem; }
 .tw-drawer-extra:not(:empty) { margin-top: .3rem; }
 .tw-fort-sectors { margin-top: .4rem; font-size: .78rem; }
 @media (max-width: 760px) {
-  .tw-legend .tw-fort-bands, .tw-legend .tw-fort-types { display: none; }
+  .tw-legend .tw-fort-bands { display: none; }
+  .twin .tw-legend ul.tw-fort-types { display: grid; grid-template-columns: 1fr 1fr 1fr; font-size: .64rem; }
 }

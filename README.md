@@ -48,7 +48,7 @@ drones.
 | Frappes sur la logistique (couche `logistique`) | frappes déjà publiées (sites pétroliers revendiqués, fil OSINT), classées par mots-clés (`pipeline/collectors/logistics.py`), à la ville citée par la source — jamais de site actif localisé ; feu FIRMS à ≤ 3 km et ± 2 jours = « feu confirmé par satellite » ; `data/strikes/logistics.json` | camp de la source |
 | Guerre hybride en Europe | The Record, EUvsDisinfo, Notes from Poland, ERR, LRT English, Yle News ; fils OSINT et géopolitique ; saisie `data/hybrid/incidents.yaml` | camp de la source |
 | Brouillage GNSS (GPS) mesuré en Europe | [GPSJam.org](https://gpsjam.org) (John Wiseman), à partir des données [ADS-B Exchange](https://www.adsbexchange.com) | indépendant |
-| Fortifications russes | DeepStateMap (`simple_trenches.geojson` ; de près, tuiles détaillées typées) | indépendant |
+| Fortifications russes | DeepStateMap (tuiles typées à jour, vectorisées au zoom 10 ; secours : `simple_trenches.geojson` de 2024) | indépendant |
 
 ## Architecture
 
@@ -144,31 +144,36 @@ anglais, celui de PAP ne publie que des communiqués anciens et celui de The Loc
 ## Fortifications russes (`data/front/fortifications*.json`)
 
 Couche « Fortifications russes » de la scène 3D (interrupteur dans la légende, `layers=fort` dans l'adresse ; fichier
-chargé seulement quand elle est allumée).
+chargé seulement quand elle est allumée). Couleurs typées de DeepStateMap partout : orange tranchées, jaune fossés
+antichars, cyan dents de dragon, magenta caponnières, noir autres (bloc `defenceStructures` de son site).
 
-- **Source** : DeepStateMap, projet OSINT ukrainien indépendant (déjà notre source du front), fichier public
-  `https://deepstatemap.live/simple_trenches.geojson` : un seul MultiLineString de ≈ 8 800 tracés, **non typé**
-  (tranchées, fossés antichars, dents de dragon confondus). En mode bataille, à partir du zoom 12, s'ajoutent les tuiles
-  détaillées de DeepStateMap (`st2.deepstatemap.live/trenches/…`, mises à jour chaque semaine), dont les couleurs sont
-  typées. La légende reprend celle du site de DeepStateMap (bloc `defenceStructures` de son code et de ses traductions
-  publiques) : orange tranchées, jaune fossés, cyan dents de dragon, magenta caponnières, noir autres.
-- **Méthode** (`pipeline/collectors/fortifications.py`, après `front_frames`) : filtre de sécurité, puis découpe de
-  chaque tracé selon sa distance à la ligne de contact (`frontline` de la dernière image du théâtre), mesurée en mètres
-  (projection LAEA Europe) : **première ligne** < 5 km, **deuxième ligne** 5–25 km, **arrière** > 25 km. Simplification
-  ≈ 20 m, 5 décimales (≈ 500 Ko, ≈ 140 Ko gzip). Km par bande, par secteur (`data/forces/sectors.geojson`) et au total ;
-  `fortifications_history.json` garde les km par bande à chaque changement du fichier source (empreinte SHA-256),
-  pour voir apparaître les nouvelles constructions.
+- **Affichage** : uniquement les lignes vectorisées **et filtrées** par le pipeline (ci-dessous), à tous les zooms et
+  dans tous les modes, en traits sur liseré sombre dont l'épaisseur croît jusqu'au zoom 14 ; couleur par type, ou par
+  bande avec l'option « Profondeur depuis le front » (`layers=fort,fortd`). Les tuiles raster de DeepStateMap ne sont
+  jamais affichées ni demandées par le navigateur (hôte retiré de la CSP) : elles ne peuvent pas être filtrées, et un
+  contrôle de 60 tuiles z10 y a trouvé ≈ 5,6 % de l'encre hors de la règle de sécurité (zone frontalière de Soumy).
+  Contrepartie : en bataille, le tracé est plus grossier (≈ 50 m, pixel du zoom 10). La légende date le tracé
+  (« mis à jour le … », en-tête `Last-Modified` le plus récent des tuiles lues).
+- **Données** (`pipeline/collectors/fortifications.py`, après `front_frames`) : vectorisation des tuiles à jour au
+  zoom 10 (≈ 50 m par pixel), limitée aux tuiles qui touchent le territoire occupé (dernière image du théâtre) élargi de
+  30 km (≈ 410 tuiles, plafond 1 000), lues une à une (pause 0,2 s). Pixels opaques classés par la couleur la plus
+  proche de la palette (filigrane gris/blanc semi-transparent ignoré), traits amincis à un pixel (Zhang-Suen), pixels
+  voisins reliés en lignes, puis passage en lon/lat. Les tuiles sont relues au plus une fois par semaine (rythme de la
+  source) ; entre-temps les lignes déjà filtrées sont reprises et reclassées avec le front du jour. Une requête
+  conditionnelle par tuile (`If-Modified-Since`) supposerait de garder les tracés bruts entre deux collectes, donc des
+  positions ukrainiennes : on ne le fait pas. Si les tuiles sont illisibles : sortie précédente, à défaut l'ancien
+  vecteur non typé `simple_trenches.geojson` (mars 2024).
+- **Classement** : découpe de chaque tracé selon sa distance à la ligne de contact (`frontline`), en mètres (LAEA
+  Europe) : **première ligne** < 5 km, **deuxième ligne** 5–25 km, **arrière** > 25 km. Simplification ≈ 20 m,
+  4 décimales (≈ 0,9 Mo, ≈ 190 Ko gzip). Km par type × bande, par secteur (`data/forces/sectors.geojson`) et au total ;
+  `fortifications_history.json` garde un point par collecte (km par bande et par type, empreinte des tuiles).
 - **Règle de sécurité** (impérative, testée) : on ne cartographie jamais de positions ukrainiennes. Ne restent que les
   morceaux en territoire occupé (à 500 m près : imprécision des tracés) ou en Russie (au-delà de 3 km des contours,
-  grossiers, de l'Ukraine) ; tout morceau en territoire tenu par l'Ukraine à plus de 500 m de la zone occupée est
-  retiré. Environ un quart de la longueur du fichier est ainsi écarté (anciennes positions russes de 2022-2023 dans des
-  zones reprises depuis, tracés à cheval sur la ligne). Les tuiles détaillées ne peuvent pas être filtrées : un
-  échantillon contrôlé (Kharkiv nord, Zaporijjia, Kherson, Kramatorsk) n'y a montré aucun tracé à plus de 2 km côté
-  ukrainien ; elles ne sont affichées que de près, en mode bataille.
-- **Limites** : c'est la cartographie de DeepStateMap, ni exhaustive ni vérifiée par nous ; le vecteur est non typé et
-  son serveur le date de mars 2024 (les tuiles détaillées, elles, sont à jour) : l'historique n'évoluera que si DeepState
-  republie ce fichier, et la bande d'un tracé change avec la ligne de front. Les tuiles portent le filigrane de
-  DeepStateMap.
+  grossiers, de l'Ukraine). La règle s'applique à tout ce qui est affiché comme à tout ce qui est compté.
+- **Limites** : c'est la cartographie de DeepStateMap, ni exhaustive ni vérifiée par nous. Les longueurs sont mesurées
+  sur une image (symboles de quelques pixels, tirets reliés, tracés coupés aux bords des tuiles) : ordre de grandeur,
+  comparable d'une semaine à l'autre plutôt qu'exact. Seules les fortifications à moins de 30 km de la zone occupée sont
+  comptées (pas les lignes plus profondes en Russie). La bande d'un tracé change avec la ligne de front.
 
 ## Brouillage GPS mesuré (`data/hybrid/gnss_*.json`)
 

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Historique des fortifications russes (km par bande à chaque changement de la source)",
+  "title": "Historique des fortifications russes (km par bande et par type, un point par collecte)",
   "type": "object",
   "required": ["points"],
   "properties": {
@@ -9,7 +9,10 @@
       "properties": {
         "date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
         "source_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "method": {"enum": ["tiles", "vector-2024"]},
+        "front_date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
         "km": {"type": "object", "required": ["first", "second", "rear", "total"],
-          "additionalProperties": {"type": "number", "minimum": 0}}}}}
+          "additionalProperties": {"type": "number", "minimum": 0}},
+        "by_type": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0}}}}}
   }
 }
