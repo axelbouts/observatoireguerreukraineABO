@@ -12,6 +12,7 @@ from pipeline.collectors.battles import BattlesCollector
 from pipeline.collectors.energy import RussianOilStrikesCollector, UkrenergoCollector
 from pipeline.collectors.firms import FirmsCollector
 from pipeline.collectors.forces import ForcesCollector
+from pipeline.collectors.fortifications import FortificationsCollector
 from pipeline.collectors.front_deepstate import DeepStateCollector
 from pipeline.collectors.front_frames import FrontFramesCollector
 from pipeline.collectors.front_isw import IswCollector
@@ -59,7 +60,8 @@ def build_collectors(sources: dict) -> list[Collector]:
     return collectors + [WeeklyFront(), LocalitiesCollector(), StatementsCollector(), DronesProductionCollector(),
                          OsintCollector(), GeopoliticsCollector(), GeoHighlightsCollector(), ForcesCollector(),
                          BattlesCollector(), BattleForcesCollector(), FrontFramesCollector(),
-                         HybridCollector(), RussianOilStrikesCollector()]
+                         HybridCollector(), RussianOilStrikesCollector()] + \
+        ([FortificationsCollector()] if "fortifications" in sources else [])  # après front_frames (dernière image)
 
 
 def make_context(data_dir: Path, sources: dict) -> Context:

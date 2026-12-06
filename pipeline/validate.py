@@ -39,6 +39,8 @@ RULES = [
     ("front/frames/index.json", "front_frames_index.schema.json"),
     ("front/frames/w/*.json", "front_frame.schema.json"),
     ("front/frames/b/*.json", "battle_frames.schema.json"),
+    ("front/fortifications.json", "fortifications.schema.json"),
+    ("front/fortifications_history.json", "fortifications_history.schema.json"),
 ]
 
 

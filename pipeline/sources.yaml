@@ -290,6 +290,17 @@ openfreemap_places:
   urls: {site: https://openfreemap.org, tilejson: https://tiles.openfreemap.org/planet}
   hosts: [tiles.openfreemap.org]
 
+# --- Fortifications russes (lignes de défense cartographiées par DeepStateMap ; vecteur simplifié, non typé) ---
+fortifications:
+  enabled: true
+  kind: fortifications
+  name: DeepStateMap (lignes de défense)
+  declared_by: independent
+  urls:
+    site: https://deepstatemap.live
+    data: https://deepstatemap.live/simple_trenches.geojson
+  hosts: [deepstatemap.live]
+
 # --- Guerre énergétique ---
 ukrenergo:
   enabled: true
