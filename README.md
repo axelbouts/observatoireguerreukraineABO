@@ -45,10 +45,42 @@ drones.
 | Localités changeant de mains | OpenStreetMap (Overpass, cache 90 j `data/geo/settlements.json`) × DeepStateMap | indépendant |
 | Feux détectés par satellite | NASA FIRMS, VIIRS 48 h (fichiers publics sans clé) | indépendant |
 | Directions d'attaque (couche `attaques`) | flèches DeepStateMap `{icon=arrow_N}`, cap = N × 22,5° (sens horaire, arrow_16 = nord), `data/front/attack_directions/` | indépendant |
-| Frappes sur la logistique (couche `logistique`) | frappes déjà publiées (sites pétroliers revendiqués, fil OSINT), classées par mots-clés (`pipeline/collectors/logistics.py`), à la ville citée par la source — jamais de site actif localisé ; feu FIRMS à ≤ 3 km et ± 2 jours = « feu confirmé par satellite » ; `data/strikes/logistics.json` | camp de la source |
+| Frappes sur la logistique (couche `logistique`) | frappes déjà publiées, des deux camps : revendications quotidiennes du ministère russe de la Défense (@mod_russia) et de l'état-major ukrainien (@GeneralStaffZSU), sites pétroliers revendiqués, fil OSINT ; classées par mots-clés (voir ci-dessous) ; `data/strikes/logistics.json` | camp de la source |
 | Guerre hybride en Europe | The Record, EUvsDisinfo, Notes from Poland, ERR, LRT English, Yle News ; fils OSINT et géopolitique ; saisie `data/hybrid/incidents.yaml` | camp de la source |
 | Brouillage GNSS (GPS) mesuré en Europe | [GPSJam.org](https://gpsjam.org) (John Wiseman), à partir des données [ADS-B Exchange](https://www.adsbexchange.com) | indépendant |
 | Fortifications russes | DeepStateMap (`simple_trenches.geojson` ; de près, tuiles détaillées typées) | indépendant |
+
+### Couche « Frappes sur la logistique »
+
+La logistique des deux camps vue par ses effets (`pipeline/collectors/logistics.py`, `web/src/twin/lenses/logistics.ts`).
+
+- **Sources** : revendications quotidiennes du ministère russe de la Défense (frappes russes sur la logistique
+  ukrainienne, toujours affichées comme « revendication du ministère russe de la Défense, non vérifiée ») et de
+  l'état-major ukrainien (frappes hors pétrole : munitions, aérodromes, ponts, rail, entrepôts, ports), lues dans les
+  canaux Telegram publics depuis le 1er janvier 2025 ; frappes ukrainiennes sur le pétrole russe
+  (`data/energy/ru_oil.json`, sans double compte) ; fil OSINT. Chaque événement porte `declared_by`, `side` (camp qui
+  frappe), `claim` et l'URL du message source.
+- **Sécurité** : seulement des frappes déjà publiées par une source attribuée. Position : centre de la ville citée par
+  la source, sinon centre de l'oblast (ou de la région russe) citée — jamais plus fin, aucun détail ajouté, aucun dépôt
+  actif déduit. Une phrase sans ville ni région (« dans 151 districts ») n'est pas cartographiée.
+- **Règles de classement** (UA / RU / EN), premier type trouvé : raffinerie ; terminal ou station de pompage ; dépôt de
+  carburant (`нафтобаз`, `склад горючего`, `резервуары с ГСМ`, `ПММ`) ; dépôt de munitions (`склад … боеприпасов`,
+  `склад боєприпасів`, `арсенал` — pas les « барражирующие боеприпасы » ni la « доставка боеприпасов ») ; aérodrome ;
+  pont (`мост`, `міст`, `переправа`, `шляхопровід`) ; ferroviaire (`железнодорож`, `залізнич` en minuscules — le
+  village « Залізничне » n'en est pas —, `локомотив`, `эшелон`, `тяговая подстанция`) ; entrepôt ou centre logistique ;
+  port (`порт`, `портовая инфраструктура`) ; infrastructure de transport ou logistique sans précision. Ne sont **pas** de
+  la logistique : `пункт временной дислокации` (cantonnements), postes de commandement, ateliers de drones, énergie sans
+  lien logistique déclaré. Pour une revendication, chaque lieu prend la cible citée juste avant lui (« склад ПММ у
+  Мелітополі, а також склади МТЗ у … Курської області ») ; la proposition de finalité (« используемые для… », « який
+  противник використовує для… ») est retirée ; navires en mer, bilans hebdomadaires, bilans d'une frappe antérieure et
+  attaques adverses rapportées sont écartés.
+- **Carte** : couleur = type de cible ; rond = frappe ukrainienne, carré = frappe russe ; taille = récence (30 jours
+  avant la date de la frise) ; liseré blanc = feu FIRMS à ≤ 3 km et ± 2 jours (« feu confirmé par satellite »,
+  jamais pour un point placé au centre d'une oblast). Le tiroir donne le tableau camp × type sur 30 jours.
+- **Limites** : les volumes reflètent ce que chaque camp publie, pas l'intensité réelle. Le ministère russe cite
+  surtout les ports d'Odessa et des régions entières ; l'état-major ukrainien cite des villages des zones occupées
+  (placés au centre de l'oblast). Le classement par mots-clés peut se tromper de cible dans une phrase à plusieurs
+  objets.
 
 ## Architecture
 

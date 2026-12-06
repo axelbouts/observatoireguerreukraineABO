@@ -45,13 +45,19 @@ test("frappes sur la logistique : case à cocher, légende, décompte dans les d
   await page.locator("input[data-toggle=logistique]").check();
   await expect(page).toHaveURL(/layers=logistique/);
   await expect(slot(page, "logistique")).toContainText("Feu confirmé par satellite (NASA FIRMS)");
-  await expect(slot(page, "logistique")).toContainText("21 frappes signalées");
+  await expect(slot(page, "logistique")).toContainText("23 frappes signalées");
+  await expect(slot(page, "logistique")).toContainText("(21 ukrainiennes, 2 russes)");
   await expect(slot(page, "logistique")).toContainText("Raffinerie");
+  await expect(slot(page, "logistique")).toContainText("Port ou infrastructure portuaire");
+  await expect(slot(page, "logistique")).toContainText("Carré : frappe russe");
   await page.locator("button.tw-details").click();
   const block = page.locator(".tw-drawer-extra");
   await expect(block).toContainText("Frappes sur la logistique");
   await expect(block).toContainText("Raffinerie");
-  await expect(block).toContainText("selon l'Ukraine");
+  // tableau camp × type : 1 port et 1 ferroviaire côté russe, revendications non vérifiées
+  await expect(block.locator(".tw-logi-table tr.total")).toContainText(/Total\s*21\s*2/);
+  await expect(block).toContainText("revendication du ministère russe de la Défense, non vérifiée");
+  await expect(block).toContainText("1 frappe sans ville citée par la source");
   await expect(block.locator("a").first()).toHaveAttribute("href", /^https:\/\/t\.me\//);
   // trente jours avant le 1er octobre : rien dans nos données
   await page.goto("/#lens=front&t=2026-10-01&layers=logistique");
