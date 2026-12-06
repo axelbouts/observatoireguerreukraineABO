@@ -21,6 +21,13 @@ export const COLLECTOR_LABELS: Record<string, string> = {
   strikes_airforce: "Frappes (armée de l'air UA)",
 };
 
+/** Âge maximal attendu (heures) des sources qui ne publient pas chaque jour ; 48 h pour les autres. */
+export const MAX_AGE_HOURS: Record<string, number> = {
+  front_isw: 7 * 24, front_weekly: 8 * 24, geopolitics_highlights: 7 * 24, energy_ru_oil: 10 * 24,
+  aid_kiel: 45 * 24, losses_mediazona: 21 * 24, losses_statements: 60 * 24, drones_production: 400 * 24,
+  fortifications: 10 * 24, localities: 8 * 24, battles: 8 * 24, front_frames: 8 * 24, hybrid: 7 * 24,
+};
+
 export interface Issue { text: string; level: "err" | "warn" }
 
 /** Sources en erreur ou périmées, en clair (« Frappes … : données obsolètes (données au 03/12/2026) »). */
@@ -30,7 +37,7 @@ export function freshnessIssues(meta: { collectors: Record<string, { status: str
     const label = COLLECTOR_LABELS[name] ?? name;
     const asOf = c.data_date ? ` (données au ${fmtDate(c.data_date)})` : "";
     if (c.status === "error") return [{ text: `${label} : erreur à la dernière collecte${asOf}`, level: "err" }];
-    if (dataFreshness(c, now) !== "fresh") return [{ text: `${label} : données obsolètes${asOf}`, level: "warn" }];
+    if (dataFreshness(c, now, MAX_AGE_HOURS[name] ?? 48) !== "fresh") return [{ text: `${label} : données obsolètes${asOf}`, level: "warn" }];
     return [];
   });
 }
