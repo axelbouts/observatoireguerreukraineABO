@@ -12,6 +12,8 @@ export interface OptionalLayer { id: string; label: string; title?: string }
 export const OPTIONAL_LAYERS: OptionalLayer[] = [
   { id: "attaques", label: "Directions d'attaque", title: "Flèches DeepStateMap (source indépendante)" },
   { id: "logistique", label: "Frappes sur la logistique", title: "Frappes et feux signalés par des sources attribuées" },
+  { id: "unites-ru", label: "Unités russes (DeepStateMap)",
+    title: "Position indicative publiée par DeepStateMap (source indépendante), pas une position précise" },
 ];
 
 export const isOn = (s: Pick<TwinState, "layers">, id: string) => s.layers.includes(id);

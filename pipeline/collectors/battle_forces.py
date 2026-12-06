@@ -1,13 +1,20 @@
-"""Forces en présence par bataille : saisie sourcée (data/battles/forces.yaml) + relevé automatique OSINT.
+"""Forces en présence par bataille : saisie sourcée (data/battles/forces.yaml), marqueurs DeepStateMap, relevé OSINT.
 
 Chaque unité a un point d'ancrage indicatif dans la zone de la bataille (pas de position précise), une période de
 présence, une source et un niveau de confiance (confirmée / probable / signalée). Les unités relevées dans le fil
 OSINT (30 jours) sont « signalées », ancrées sur la localité clé citée, et cèdent la place à une saisie de la même
 unité.
+
+Unités russes placées par DeepStateMap (forces/ru_units) : ajoutées quand leur marqueur est à moins de 2 × rayon du
+centre de la bataille, confiance « probable », déclarant indépendant, période = premier → dernier jour dans la zone
+(présences fusionnées à moins de MERGE_GAP_DAYS d'écart). Une saisie de la même unité (même numéro et échelon)
+l'emporte. Rien pour l'Ukraine : DeepState ne publie pas de positions d'unités ukrainiennes et l'Observatoire n'en
+déduit aucune.
 """
 from __future__ import annotations
 
 import json
+import math
 import re
 import unicodedata
 from datetime import UTC, date, datetime, timedelta
@@ -21,8 +28,11 @@ from pipeline.collectors.forces import find_units
 from pipeline.core import Context, write_json_atomic
 
 KINDS = {"mécanisé", "assaut", "aéroporté", "infanterie de marine", "motorisé", "blindé", "artillerie", "drones",
-         "défense territoriale", "garde nationale", "autre"}
-ECHELONS = {"bataillon", "régiment", "brigade", "division", "corps", "armée"}
+         "défense territoriale", "garde nationale", "forces spéciales", "reconnaissance", "génie", "infanterie",
+         "interarmes", "Storm-Z", "BARS (volontaires)", "Akhmat", "Wagner", "Rosgvardia", "autre"}
+ECHELONS = {"détachement", "bataillon", "régiment", "brigade", "division", "corps", "armée"}
+MERGE_GAP_DAYS = 21
+DS_ANCHOR = "marqueur DeepStateMap (position indicative)"
 CONFIDENCE = {"confirmée", "probable", "signalée"}
 SIDES = {"UA", "RU"}
 DECLARED = {"UA", "RU", "independent"}
@@ -71,7 +81,7 @@ def infer_side(name: str, side: str | None) -> str | None:
 
 
 def unit_key(u: dict[str, Any]) -> tuple[str, str, str]:
-    m = re.search(r"\d{1,3}", u["unit"])
+    m = re.search(r"\d{1,4}", u["unit"])
     return u["side"], m.group(0) if m else _norm(u["unit"]), u["echelon"]
 
 
@@ -140,6 +150,72 @@ def osint_units(items: list[dict[str, Any]], battles: list[dict[str, Any]], sinc
     return out
 
 
+def _presences(days: list[str], seen: dict[str, tuple[float, float]]) -> list[tuple[str, str]]:
+    """Périodes (premier, dernier jour) où l'unité est dans la zone, sur la suite des jours stockés ; deux périodes
+    séparées de moins de MERGE_GAP_DAYS sont fusionnées."""
+    runs: list[list[str]] = []
+    prev_in = False
+    for d in days:
+        if d in seen:
+            if prev_in:
+                runs[-1][1] = d
+            elif runs and (date.fromisoformat(d) - date.fromisoformat(runs[-1][1])).days <= MERGE_GAP_DAYS:
+                runs[-1][1] = d
+            else:
+                runs.append([d, d])
+        prev_in = d in seen
+    return [(a, b) for a, b in runs]
+
+
+def deepstate_units(data_dir: Path, battles: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Unités russes dont le marqueur DeepStateMap tombe dans la zone élargie (2 × rayon) de chaque bataille."""
+    udir = data_dir / "forces" / "ru_units"
+    ipath = udir / "index.json"
+    if not ipath.exists():
+        return []
+    catalog = json.loads(ipath.read_text(encoding="utf-8")).get("units", {})
+    files = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(udir.glob("????-??-??.json"))]
+    if not files:
+        return []
+    days = [f["date"] for f in files]
+    urls = {f["date"]: f.get("snapshot_url") or f["source"]["url"] for f in files}
+    out = []
+    for b in battles:
+        lon0, lat0 = b["center"]
+        reach = 2 * b["radius_km"]
+        dlat, dlon = reach / 110.0, reach / (111.0 * math.cos(math.radians(lat0)))
+        since = (date.fromisoformat(str(b["since"])) - timedelta(days=365)).isoformat()
+        hits: dict[str, dict[str, tuple[float, float]]] = {}
+        for f in files:
+            if f["date"] < since:
+                continue
+            for uid, lon, lat in f["positions"]:
+                meta = catalog.get(uid)
+                if meta is None or meta.get("belarus") or abs(lon - lon0) > dlon or abs(lat - lat0) > dlat:
+                    continue
+                if _dist_km(lon, lat, lon0, lat0) <= reach:
+                    hits.setdefault(uid, {})[f["date"]] = (lon, lat)
+        window = [d for d in days if d >= since]
+        for uid, seen in sorted(hits.items()):
+            meta = catalog[uid]
+            for start, last in _presences(window, seen):
+                lon, lat = seen[last]
+                note = f"Position indicative publiée par DeepStateMap, pas une position précise. Nom d'origine : " \
+                       f"{meta['name_en']}"
+                u = {"battle": b["id"], "side": "RU", "unit": meta["label"], "kind": meta["kind"],
+                     "echelon": meta["echelon"] if meta["echelon"] in ECHELONS else "détachement",
+                     "anchor": [lon, lat], "anchor_label": DS_ANCHOR, "start": start,
+                     "end": None if last == days[-1] else last, "confidence": "probable",
+                     "declared_by": "independent", "origin": "deepstate", "ru_id": uid,
+                     "source": {"name": f"DeepStateMap, carte du {date.fromisoformat(last):%d/%m/%Y}",
+                                "url": urls[last]},
+                     "note": note[:400]}
+                if meta.get("parent"):
+                    u["parent"] = meta["parent"]
+                out.append(u)
+    return out
+
+
 class BattleForcesCollector:
     name = "battle_forces"
     data_date: str | None = None
@@ -154,17 +230,20 @@ class BattleForcesCollector:
         d30 = (datetime.combine(ctx.today, datetime.min.time(), UTC) - timedelta(days=30)).isoformat()
         out: dict[str, list[dict[str, Any]]] = {b["id"]: [] for b in battles}
         manual_keys = {(u["battle"], unit_key(u)) for u in manual}
+        auto = [u for u in deepstate_units(ctx.data_dir, battles) if (u["battle"], unit_key(u)) not in manual_keys]
+        self.added = {b["id"]: len({u["ru_id"] for u in auto if u["battle"] == b["id"]}) for b in battles}
+        taken = manual_keys | {(u["battle"], unit_key(u)) for u in auto}
         merged: dict[tuple, dict[str, Any]] = {}
         for u in osint_units(items, battles, d30):  # du plus récent au plus ancien
             k = (u["battle"], unit_key(u))
-            if k in manual_keys:
-                continue  # la saisie l'emporte
+            if k in taken:
+                continue  # la saisie, puis le marqueur DeepStateMap, l'emportent sur une mention isolée
             if k in merged:  # plusieurs mentions : période = première → dernière mention, source = la plus récente
                 m = merged[k]
                 m["start"], m["end"] = min(m["start"], u["start"]), max(m["end"], u["end"])
             else:
                 merged[k] = u
-        for u in manual + list(merged.values()):
+        for u in manual + auto + list(merged.values()):
             out[u["battle"]].append({k2: v for k2, v in u.items() if k2 != "battle"})
         self.data_date = ctx.today.isoformat()
         path = ctx.data_dir / "battles" / "forces.json"

@@ -10,11 +10,14 @@ import { areaKm2, BATTLE_STYLE, createFader, frontFeatures, VIGNETTE_LAYER, vign
 import { shortName } from "../overlays";
 import { DEFAULT_CAM } from "../scene";
 import type { Camera, TwinState } from "../state";
-import { unitFeatures, unitIcon, unitsAt, type ForcesFile, type Unit } from "../units";
+import { unitFeatures, unitIcon, unitRank, unitsAt, type ForcesFile, type Unit } from "../units";
 import { SOURCE_FRONT, STATUS_COLOR, STATUS_FR } from "./front";
 import type { Lens, LensContext } from "./types";
 
 type Loc = Locality & { aliases?: string[] };
+export const DS_UNITS_LAYER = "battle-units-ds";
+const UNIT_LAYERS = ["battle-units", DS_UNITS_LAYER];
+export const DS_POSITION_NOTE = "position indicative publiée par DeepStateMap";
 const CLAIM = /взял|занял|освобод|захопил|звільн|captur|liberat|\btook\b/i;
 
 export function battleFrame(bf: BattleFrames | null, battleId: string, t: string): BattleFrame | null {
@@ -106,10 +109,15 @@ export const BATTLE_POINT_LAYERS: LayerSpecification[] = [
       "text-max-width": 12, "text-allow-overlap": true, // 3 à 5 localités clés : toujours lisibles
     },
     paint: { "text-color": "#fff", "text-halo-color": "rgba(6,9,13,.92)", "text-halo-width": 1.6 } },
-  { id: "battle-units", type: "symbol", source: "battle-units",
+  // marqueurs DeepStateMap (nombreux) : plus petits, masqués s'ils se chevauchent, grands échelons placés d'abord
+  { id: DS_UNITS_LAYER, type: "symbol", source: "battle-units", filter: ["==", ["get", "origin"], "deepstate"],
+    layout: { "icon-image": ["get", "icon"], "icon-size": ["interpolate", ["linear"], ["zoom"], 9, 0.46, 12, 0.62],
+              "icon-allow-overlap": false, "icon-padding": 1, "symbol-sort-key": ["get", "rank"] },
+    paint: { "icon-opacity": 0.92 } },
+  { id: "battle-units", type: "symbol", source: "battle-units", filter: ["!=", ["get", "origin"], "deepstate"],
     // toujours affichées ; les étiquettes (fond de carte, localités) s'écartent pour elles
     layout: { "icon-image": ["get", "icon"], "icon-size": 0.72, "icon-allow-overlap": true, "icon-ignore-placement": false, "icon-padding": 2,
-              "symbol-sort-key": ["match", ["get", "side"], "UA", 0, 1] } },
+              "symbol-sort-key": ["get", "rank"] } },
 ];
 
 /** Rasterise un symbole SVG d'unité en ImageData (2x) pour `addImage` ; null sans canvas (tests). */
@@ -144,18 +152,25 @@ function areaSvg(b: Battle, t: string): string {
 }
 
 function unitCard(u: Unit): string {
+  const ds = u.origin === "deepstate";
   return `<div class="tw-unit-card"><button type="button" class="close" data-close-unit aria-label="Fermer">×</button>
     <b class="${u.side === "UA" ? "ua" : "ru"}">${u.side === "UA" ? "Ukraine" : "Russie"}</b> · ${escapeHtml(u.unit)}
     <dl><dt>Type, échelon</dt><dd>${escapeHtml(u.kind)}, ${escapeHtml(u.echelon)}</dd>
+      ${u.parent ? `<dt>Rattachement</dt><dd>${escapeHtml(u.parent)}</dd>` : ""}
       <dt>Secteur indicatif</dt><dd>${escapeHtml(u.anchor_label)}</dd>
-      <dt>Présence</dt><dd>depuis le ${fmtDate(u.start)}${u.end ? ` jusqu'au ${fmtDate(u.end)}` : ""}</dd>
-      <dt>Confiance</dt><dd>${escapeHtml(u.confidence)}${u.origin === "osint" ? " (relevé automatique)" : ""}</dd>
+      <dt>Présence</dt><dd>${ds ? "dans la zone " : ""}depuis le ${fmtDate(u.start)}${u.end ? ` jusqu'au ${fmtDate(u.end)}` : ""}</dd>
+      <dt>Confiance</dt><dd>${escapeHtml(u.confidence)}${u.origin === "osint" ? " (relevé automatique)" : ds ? " (marqueur DeepStateMap, relevé automatique)" : ""}</dd>
       <dt>Déclaré par</dt><dd>${declaredByLabel(u.declared_by)}</dd></dl>
     ${u.note ? `<p class="src">${escapeHtml(u.note)}</p>` : ""}
     <p class="src"><a href="${escapeHtml(u.source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(u.source.name)}</a></p></div>`;
 }
 
 export function unitTip(u: Unit): string {
+  if (u.origin === "deepstate") {
+    return `<b class="ru">Russie</b> · ${escapeHtml(u.unit)}${u.parent ? `<br/><span class="muted">Rattachement : ${escapeHtml(u.parent)}</span>` : ""}<br/>
+      <span class="muted">Dans la zone depuis le ${fmtDate(u.start)}${u.end ? ` jusqu'au ${fmtDate(u.end)}` : ""} · ${DS_POSITION_NOTE}</span><br/>
+      <span class="muted">${escapeHtml(u.source.name)} — ${declaredByLabel(u.declared_by)}</span>`;
+  }
   return `<b class="${u.side === "UA" ? "ua" : "ru"}">${u.side === "UA" ? "Ukraine" : "Russie"}</b> · ${escapeHtml(u.unit)}<br/>
     <span class="muted">${escapeHtml(u.anchor_label)} · confiance ${escapeHtml(u.confidence)}</span><br/>
     <span class="muted">Déclaré ${declaredByLabel(u.declared_by)} — ${escapeHtml(u.source.name)}</span>`;
@@ -165,7 +180,10 @@ function sourcingNote(units: Unit[]): string {
   const ru = units.filter((u) => u.side === "RU");
   const byUa = ru.filter((u) => u.declared_by === "UA").length;
   const byRu = ru.filter((u) => u.declared_by === "RU").length;
-  return `Positions indicatives par secteur, pas de positions précises. Unités russes : ${byUa} de sources ukrainiennes, ${byRu} de sources russes.`;
+  const ds = new Set(ru.filter((u) => u.origin === "deepstate").map((u) => u.ru_id)).size;
+  return `Positions indicatives par secteur, pas de positions précises. Unités russes : ${byUa} de sources ukrainiennes, ${byRu} de sources russes` +
+    (ds ? `, ${ds} d'après les marqueurs de DeepStateMap (source indépendante, ${DS_POSITION_NOTE}, à moins de deux rayons du centre). ` +
+      "DeepStateMap ne publie pas de positions d'unités ukrainiennes : celles-ci ne viennent que de saisies sourcées." : ".");
 }
 
 const signed = (n: number, cls: string) => `<b class="${cls}">${n > 0 ? "+" : ""}${fmt(n)} km²</b>`;
@@ -198,7 +216,7 @@ function legendHtml(frameDate: string | null): string {
     <li><i class="lg-cont"></i>Zone contestée</li>
     <li><i class="lg-gain"></i>Avancée russe de la semaine</li>
     <li><i class="lg-lost"></i>Reprise ukrainienne de la semaine</li>
-    <li><i class="lg-unit ua"></i><i class="lg-unit ru"></i>Unités UA / RU (secteur indicatif)</li></ul>
+    <li><i class="lg-unit ua"></i><i class="lg-unit ru"></i>Unités UA / RU (secteur indicatif ; petits losanges : ${DS_POSITION_NOTE})</li></ul>
     <p>${frameDate ? `Carte du front au ${fmtDate(frameDate)} · ${SOURCE_FRONT}` : "Pas d'image du front à cette date pour cette zone."}</p>`;
 }
 
@@ -206,8 +224,9 @@ function drawerHtml(b: Battle, s: TwinState, units: Unit[], fires: FiresFile | n
   const here = unitsAt(units, s.t);
   const chrono = chronology(b, fires, s.t).slice(0, 25);
   const claims = claimsVsMap(b);
-  const side = (k: "UA" | "RU") => here.filter((u) => u.side === k).map((u) =>
-    `<li><button type="button" data-unit="${escapeHtml(u.unit)}">${escapeHtml(u.unit)}</button> <span class="muted">${escapeHtml(u.confidence)} · ${declaredByLabel(u.declared_by)}</span></li>`).join("");
+  const side = (k: "UA" | "RU") => here.filter((u) => u.side === k).sort((a, z) => unitRank(a) - unitRank(z)).map((u) =>
+    `<li><button type="button" data-unit="${units.indexOf(u)}">${escapeHtml(u.unit)}</button> <span class="muted">${escapeHtml(u.confidence)} · ${
+      u.origin === "deepstate" ? `DeepStateMap, depuis le ${fmtDate(u.start)}` : declaredByLabel(u.declared_by)}</span></li>`).join("");
   return `
     <button type="button" class="tw-back" data-exit>← Vue d'ensemble</button>
     <h2>${escapeHtml(b.name)} <span class="muted">· ${fmtDate(s.t)}</span></h2>
@@ -347,7 +366,7 @@ export function createBattleLens(): Lens {
     else if (el.closest("[data-close-unit]")) pick(null);
     else {
       const u = el.closest<HTMLElement>("[data-unit]");
-      if (u) pick(units().find((x) => x.unit === u.dataset.unit) ?? null);
+      if (u) pick(units()[Number(u.dataset.unit)] ?? null);
     }
   };
   const onKey = (e: KeyboardEvent) => {
@@ -368,17 +387,19 @@ export function createBattleLens(): Lens {
       c.ui.drawer.addEventListener("click", onClick);
       window.addEventListener("keydown", onKey);
       const unitAt = (e: { features?: { properties: Record<string, unknown> }[] }) =>
-        units().find((u) => u.unit === e.features?.[0]?.properties.unit) ?? null;
-      offs.push(
-        c.scene.onLayer("mousemove", "battle-units", (e) => {
-          const u = unitAt(e);
-          c.scene.setCursor(u ? "pointer" : "");
-          const p = e.lngLat ? c.scene.project([e.lngLat.lng, e.lngLat.lat]) : null;
-          c.ui.tip(u ? unitTip(u) : null, p ?? undefined);
-        }),
-        c.scene.onLayer("mouseleave", "battle-units", () => { c.scene.setCursor(""); c.ui.tip(null); }),
-        c.scene.onLayer("click", "battle-units", (e) => pick(unitAt(e))),
-      );
+        units()[Number(e.features?.[0]?.properties.idx ?? -1)] ?? null;
+      for (const layer of UNIT_LAYERS) {
+        offs.push(
+          c.scene.onLayer("mousemove", layer, (e) => {
+            const u = unitAt(e);
+            c.scene.setCursor(u ? "pointer" : "");
+            const p = e.lngLat ? c.scene.project([e.lngLat.lng, e.lngLat.lat]) : null;
+            c.ui.tip(u ? unitTip(u) : null, p ?? undefined);
+          }),
+          c.scene.onLayer("mouseleave", layer, () => { c.scene.setCursor(""); c.ui.tip(null); }),
+          c.scene.onLayer("click", layer, (e) => pick(unitAt(e))),
+        );
+      }
       const s = c.store.get();
       if (s.battle) await enter(s.battle);
     },

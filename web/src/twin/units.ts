@@ -3,7 +3,9 @@
 export interface Unit {
   side: "UA" | "RU"; unit: string; kind: string; echelon: string; anchor: [number, number]; anchor_label: string;
   start: string; end: string | null; confidence: "confirmée" | "probable" | "signalée"; declared_by: string;
-  source: { name: string; url: string }; origin: "saisie" | "osint"; note?: string;
+  source: { name: string; url: string }; origin: "saisie" | "osint" | "deepstate"; note?: string;
+  /** Marqueurs DeepStateMap : identifiant de l'unité et formation de rattachement (si DeepState la donne). */
+  ru_id?: string; parent?: string;
 }
 export interface ForcesFile { updated: string; battles: Record<string, Unit[]> }
 
@@ -36,10 +38,12 @@ export function layoutUnits(units: Unit[], spacingKm = 1.2): { unit: Unit; posit
   return out;
 }
 
-const ECHELON: Record<string, string> = { bataillon: "II", "régiment": "III", brigade: "X", division: "XX", corps: "XXX", "armée": "XXXX" };
+const ECHELON: Record<string, string> = { "détachement": "I", bataillon: "II", "régiment": "III", brigade: "X", division: "XX", corps: "XXX", "armée": "XXXX" };
 const KIND: Record<string, string> = {
   "mécanisé": "MÉC", assaut: "ASS", "aéroporté": "AÉR", "infanterie de marine": "IM", "motorisé": "MOT", "blindé": "BL",
-  artillerie: "ART", drones: "DR", "défense territoriale": "DT", "garde nationale": "GN", autre: "?",
+  artillerie: "ART", drones: "DR", "défense territoriale": "DT", "garde nationale": "GN", "forces spéciales": "FS",
+  reconnaissance: "REC", "génie": "GÉN", infanterie: "INF", interarmes: "IA", "Storm-Z": "SZ", "BARS (volontaires)": "VOL",
+  Akhmat: "AKH", Wagner: "WAG", Rosgvardia: "RG", "forces biélorusses": "BY", autre: "?",
 };
 
 /**
@@ -62,10 +66,23 @@ export function unitIcon(u: Pick<Unit, "side" | "kind" | "echelon" | "confidence
            width: 48 as const, height: 48 as const };
 }
 
+const ECHELON_RANK = ["armée", "corps", "division", "brigade", "régiment", "bataillon", "détachement"];
+
+/**
+ * Priorité d'affichage quand les symboles se chevauchent (plus petit = placé d'abord) : saisies et Ukraine d'abord,
+ * puis les marqueurs DeepStateMap des grands échelons.
+ */
+export function unitRank(u: Pick<Unit, "side" | "origin" | "echelon">): number {
+  if (u.origin !== "deepstate") return u.side === "UA" ? 0 : 1;
+  const e = ECHELON_RANK.indexOf(u.echelon);
+  return 2 + (e < 0 ? ECHELON_RANK.length : e);
+}
+
 /** Unités présentes à `t`, en points GeoJSON (icône, nom, camp) ; dispersion plus large qu'en liste. */
 export function unitFeatures(units: Unit[], t: string, spacingKm = 2.4): GeoJSON.FeatureCollection {
   return { type: "FeatureCollection", features: layoutUnits(unitsAt(units, t), spacingKm).map(({ unit, position }) => ({
     type: "Feature", geometry: { type: "Point", coordinates: position },
-    properties: { icon: unitIcon(unit).id, unit: unit.unit, side: unit.side },
+    properties: { icon: unitIcon(unit).id, unit: unit.unit, side: unit.side, idx: units.indexOf(unit),
+                  rank: unitRank(unit), origin: unit.origin },
   })) };
 }
