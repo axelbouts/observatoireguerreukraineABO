@@ -147,13 +147,13 @@ Couche « Fortifications russes » de la scène 3D (interrupteur dans la légend
 chargé seulement quand elle est allumée). Couleurs typées de DeepStateMap partout : orange tranchées, jaune fossés
 antichars, cyan dents de dragon, magenta caponnières, noir autres (bloc `defenceStructures` de son site).
 
-- **Affichage** : en vue d'ensemble (zoom < 9), les lignes vectorisées par le pipeline (ci-dessous), en traits épais sur
-  liseré sombre — à cette échelle les tuiles raster n'ont qu'un pixel de large ; de près (zoom ≥ 9, donc dès
-  l'ouverture d'une bataille, zoom ≈ 10), les tuiles typées de DeepStateMap elles-mêmes
-  (`st2.deepstatemap.live/trenches/{z}/{x}/{y}.webp`, 512 px, servies de z4 à z16, nettes jusqu'à z14 ; au-delà MapLibre
-  agrandit), opacité 0,92, saturation et contraste relevés. Option « Profondeur depuis le front » (`layers=fort,fortd`) :
-  en vue d'ensemble, lignes colorées par bande. La légende date le tracé (« mis à jour le … », en-tête `Last-Modified`
-  le plus récent des tuiles lues).
+- **Affichage** : uniquement les lignes vectorisées **et filtrées** par le pipeline (ci-dessous), à tous les zooms et
+  dans tous les modes, en traits sur liseré sombre dont l'épaisseur croît jusqu'au zoom 14 ; couleur par type, ou par
+  bande avec l'option « Profondeur depuis le front » (`layers=fort,fortd`). Les tuiles raster de DeepStateMap ne sont
+  jamais affichées ni demandées par le navigateur (hôte retiré de la CSP) : elles ne peuvent pas être filtrées, et un
+  contrôle de 60 tuiles z10 y a trouvé ≈ 5,6 % de l'encre hors de la règle de sécurité (zone frontalière de Soumy).
+  Contrepartie : en bataille, le tracé est plus grossier (≈ 50 m, pixel du zoom 10). La légende date le tracé
+  (« mis à jour le … », en-tête `Last-Modified` le plus récent des tuiles lues).
 - **Données** (`pipeline/collectors/fortifications.py`, après `front_frames`) : vectorisation des tuiles à jour au
   zoom 10 (≈ 50 m par pixel), limitée aux tuiles qui touchent le territoire occupé (dernière image du théâtre) élargi de
   30 km (≈ 410 tuiles, plafond 1 000), lues une à une (pause 0,2 s). Pixels opaques classés par la couleur la plus
@@ -169,14 +169,11 @@ antichars, cyan dents de dragon, magenta caponnières, noir autres (bloc `defenc
   `fortifications_history.json` garde un point par collecte (km par bande et par type, empreinte des tuiles).
 - **Règle de sécurité** (impérative, testée) : on ne cartographie jamais de positions ukrainiennes. Ne restent que les
   morceaux en territoire occupé (à 500 m près : imprécision des tracés) ou en Russie (au-delà de 3 km des contours,
-  grossiers, de l'Ukraine). Les tuiles raster, affichées de près, ne peuvent pas être filtrées : ce sont celles du site
-  public de DeepStateMap, qui n'y montre pas de positions ukrainiennes (échantillon contrôlé : rien à plus de 2 km côté
-  ukrainien).
+  grossiers, de l'Ukraine). La règle s'applique à tout ce qui est affiché comme à tout ce qui est compté.
 - **Limites** : c'est la cartographie de DeepStateMap, ni exhaustive ni vérifiée par nous. Les longueurs sont mesurées
   sur une image (symboles de quelques pixels, tirets reliés, tracés coupés aux bords des tuiles) : ordre de grandeur,
   comparable d'une semaine à l'autre plutôt qu'exact. Seules les fortifications à moins de 30 km de la zone occupée sont
-  comptées (pas les lignes plus profondes en Russie). La bande d'un tracé change avec la ligne de front. Les tuiles
-  portent le filigrane de DeepStateMap.
+  comptées (pas les lignes plus profondes en Russie). La bande d'un tracé change avec la ligne de front.
 
 ## Brouillage GPS mesuré (`data/hybrid/gnss_*.json`)
 

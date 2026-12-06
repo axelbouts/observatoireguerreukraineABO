@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  DS_TILES, DS_TYPES, drawerHtml, FORT_LAYER, fortFeatures, fortLayerSpecs, legendHtml, lineColor, recentChange,
-  sourceLine, TILES_LAYER, toggleLayer, VECTOR_MAXZOOM, type FortificationsFile, type FortificationsHistory,
+  DS_TYPES, drawerHtml, FORT_LAYER, fortFeatures, fortLayerSpecs, legendHtml, lineColor, recentChange,
+  sourceLine, toggleLayer, WIDTH_STOPS, type FortificationsFile, type FortificationsHistory,
 } from "./fortifications";
 
 const km = (first: number, second: number, rear: number) => ({ first, second, rear, total: first + second + rear });
@@ -30,14 +30,17 @@ describe("fortifications", () => {
     expect(toggleLayer(["fort", "x"], FORT_LAYER, false)).toEqual(["x"]);
   });
 
-  it("lignes typées en vue d'ensemble, tuiles typées de près (agrandies au-delà du zoom 14), lisibles sur le satellite", () => {
-    expect(DS_TILES.maxzoom).toBe(14);
-    expect(DS_TILES.tileSize).toBe(512);
-    const tiles = TILES_LAYER as unknown as { minzoom?: number; paint: Record<string, number> };
-    expect(tiles.minzoom).toBe(VECTOR_MAXZOOM);
-    expect(VECTOR_MAXZOOM).toBeLessThan(10); // bataille ouverte au zoom ≈ 10,3 : les tuiles sont déjà là
-    expect(tiles.paint["raster-opacity"]).toBeGreaterThanOrEqual(0.9);
-    for (const s of fortLayerSpecs()) expect((s as { maxzoom?: number }).maxzoom).toBe(VECTOR_MAXZOOM);
+  it("seules les lignes filtrées sont dessinées, à tous les zooms : aucune tuile raster de DeepStateMap", () => {
+    const specs = fortLayerSpecs();
+    expect(specs.every((s) => s.type === "line")).toBe(true);
+    for (const s of specs) {
+      expect((s as { minzoom?: number }).minzoom).toBeUndefined();
+      expect((s as { maxzoom?: number }).maxzoom).toBeUndefined();
+    }
+    expect(JSON.stringify([specs, fortLayerSpecs(true)])).not.toContain("deepstatemap");
+    // épaisseurs prévues jusqu'au zoom 14 (bataille), croissantes
+    expect(WIDTH_STOPS.at(-1)![0]).toBeGreaterThanOrEqual(14);
+    for (let i = 1; i < WIDTH_STOPS.length; i++) expect(WIDTH_STOPS[i][1]).toBeGreaterThan(WIDTH_STOPS[i - 1][1]);
     // couleurs : par type (mêmes que la légende) ; par bande avec l'option de profondeur
     expect(JSON.stringify(lineColor(false))).toContain("\"type\"");
     for (const t of DS_TYPES) expect(JSON.stringify(lineColor(false))).toContain(t.color);
@@ -67,7 +70,7 @@ describe("fortifications", () => {
     }
   });
 
-  it("légende : interrupteur seul éteint ; types toujours, date du tracé, bandes seulement avec l'option", () => {
+  it("légende : interrupteur seul éteint ; types (ou bandes avec l'option), date du tracé, filtrage", () => {
     expect(legendHtml(false, false, null)).toContain("aria-pressed=\"false\"");
     expect(legendHtml(false, false, null)).not.toContain("Tranchées");
     const on = legendHtml(true, false, FILE);
@@ -75,7 +78,9 @@ describe("fortifications", () => {
     expect(on).toContain("mis à jour le 5 déc");
     expect(on).toContain("data-layer=\"fortd\"");
     expect(on).not.toContain("Première ligne");
+    expect(on).toContain("filtré par l'Observatoire");
     expect(legendHtml(true, true, FILE)).toContain("Première ligne");
+    expect(legendHtml(true, true, FILE)).not.toContain("Dents de dragon");
     expect(legendHtml(true, false, null)).toContain("Dents de dragon"); // avant chargement du fichier
     expect(sourceLine({ method: "vector-2024", source_date: "2024-03-25" })).toContain("tuiles indisponibles");
   });

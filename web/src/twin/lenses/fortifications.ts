@@ -1,20 +1,17 @@
 /**
  * Couche « Fortifications russes » : lignes de défense cartographiées par DeepStateMap.
  *
- * Couleurs typées de DeepStateMap partout (orange tranchées, jaune fossés antichars, cyan dents de dragon, magenta
- * caponnières, noir autres) :
- * - vue d'ensemble (zoom < 9) : lignes vectorisées par le pipeline à partir des tuiles à jour (filtre de sécurité
- *   appliqué), en traits épais sur liseré : à cette échelle, les tuiles raster n'ont qu'un pixel de large ;
- * - de près (zoom ≥ 9, donc dès l'ouverture d'une bataille) : les tuiles raster typées de DeepStateMap elles-mêmes
- *   (512 px, servies jusqu'au zoom 14 ; au-delà MapLibre les agrandit).
- * Option « Profondeur depuis le front » (`layers=fort,fortd`) : en vue d'ensemble, lignes colorées par bande —
+ * Seules les lignes vectorisées par le pipeline sont dessinées, à tous les zooms et dans tous les modes : tirées des
+ * tuiles à jour de DeepStateMap puis passées au filtre de sécurité (rien en territoire tenu par l'Ukraine). Les tuiles
+ * raster elles-mêmes ne sont jamais affichées : elles ne peuvent pas être filtrées. Précision ≈ 50 m (pixel du zoom 10).
+ * Couleurs typées de DeepStateMap (orange tranchées, jaune fossés antichars, cyan dents de dragon, magenta
+ * caponnières, noir autres) ; option « Profondeur depuis le front » (`layers=fort,fortd`) : couleur par bande —
  * première ligne (< 5 km), deuxième ligne (5–25 km), arrière (> 25 km).
  * Le fichier (lignes, statistiques, date du tracé) n'est chargé que quand la couche est allumée.
  */
 import type { LayerSpecification } from "maplibre-gl";
 import { loadJSON } from "../../data";
 import { escapeHtml, fmt, fmtDate } from "../../labels";
-import type { RasterSourceSpec } from "../scene";
 import type { TwinState } from "../state";
 import type { Lens, LensContext } from "./types";
 import "../fortifications.css";
@@ -62,15 +59,7 @@ export const DS_TYPES: { id: FortType; color: string; label: string }[] = [
 const TYPE_LABEL: Record<FortType, string> = {
   ...Object.fromEntries(DS_TYPES.map((t) => [t.id, t.label])) as Record<FortType, string>, untyped: "Non typé (2024)",
 };
-/** Tuiles de 512 px (une tuile du niveau z couvre l'écran au zoom z + 1) ; DeepStateMap en sert de z4 à z16, nettes jusqu'à z14. */
-export const DS_TILES: RasterSourceSpec = {
-  tiles: ["https://st2.deepstatemap.live/trenches/{z}/{x}/{y}.webp"], tileSize: 512, minzoom: 4, maxzoom: 14,
-  bounds: [22.10166, 44.02738, 40.25842, 52.42326], attribution: "Fortifications : DeepStateMap",
-};
-/** En deçà, les lignes vectorisées remplacent les tuiles (d'un pixel de large à cette échelle, illisibles). */
-export const VECTOR_MAXZOOM = 9;
 const SRC = "fort";
-const TILES_SRC = "fort-tiles";
 export const DECLARER = "DeepStateMap (source indépendante)";
 
 /** Ajoute ou retire une couche de la liste de l'adresse (ordre conservé, sans doublon). */
@@ -94,33 +83,28 @@ export function fortFeatures(f: Pick<FortificationsFile, "lines"> | null): GeoJS
 const byBand = (m: Record<Band, number | string>) =>
   ["match", ["get", "band"], "first", m.first, "second", m.second, m.rear] as unknown as number;
 const byType = () => ["match", ["get", "type"], ...DS_TYPES.flatMap((t) => [t.id, t.color]), "#c9935f"] as unknown as string;
-/** Couleur des lignes : par type (défaut, comme les tuiles) ou par bande de profondeur (option). */
+/** Couleur des lignes : par type (défaut, palette de DeepStateMap) ou par bande de profondeur (option). */
 export const lineColor = (depth: boolean): string => (depth ? (byBand(BAND_COLOR) as unknown as string) : byType());
 export const lineOpacity = (depth: boolean): number => (depth ? byBand(BAND_OPACITY) : 1);
 /** Épaisseurs (px) par zoom ; MapLibre exige `["zoom"]` en tête d'expression : la bande module chaque palier. */
-export const WIDTH_STOPS: [number, number][] = [[4, 1.6], [6, 2.2], [8, 2.8], [9, 3.2]];
+export const WIDTH_STOPS: [number, number][] = [[4, 1.6], [6, 2.2], [8, 2.8], [10, 3.2], [12, 3.8], [14, 4.6]];
 const CASING_PAD = 1.6;
 const zoomWidth = (f: (w: number) => unknown) =>
   ["interpolate", ["linear"], ["zoom"], ...WIDTH_STOPS.flatMap(([z, w]) => [z, f(w)])] as unknown as number;
 
-/** Lignes vectorisées, en vue d'ensemble seulement, sur un liseré sombre (clair sous les « autres », noirs). */
+/** Lignes vectorisées et filtrées, à tous les zooms, sur un liseré sombre (clair sous les « autres », noirs). */
 export function fortLayerSpecs(depth = false): LayerSpecification[] {
   return [
-    { id: "fort-casing", type: "line", source: SRC, maxzoom: VECTOR_MAXZOOM, layout: { "line-join": "round", "line-cap": "round" },
+    { id: "fort-casing", type: "line", source: SRC, layout: { "line-join": "round", "line-cap": "round" },
       paint: { "line-color": ["match", ["get", "type"], "other", "#e6e6e6", "#120c06"] as unknown as string, "line-opacity": 0.7,
                "line-width": zoomWidth((w) => ["+", ["*", byBand(BAND_WIDTH), w], CASING_PAD]) } },
-    { id: "fort-line", type: "line", source: SRC, maxzoom: VECTOR_MAXZOOM, layout: { "line-join": "round", "line-cap": "round" },
+    { id: "fort-line", type: "line", source: SRC, layout: { "line-join": "round", "line-cap": "round" },
       paint: { "line-color": lineColor(depth), "line-opacity": lineOpacity(depth),
                "line-width": zoomWidth((w) => ["*", byBand(BAND_WIDTH), w]) } },
   ];
 }
 
-/** Tuiles typées de DeepStateMap, de près : opaques et un peu plus saturées pour ressortir sur l'image satellite. */
-export const TILES_LAYER: LayerSpecification = {
-  id: "fort-tiles", type: "raster", source: TILES_SRC, minzoom: VECTOR_MAXZOOM,
-  paint: { "raster-opacity": 0.92, "raster-contrast": 0.15, "raster-saturation": 0.3, "raster-fade-duration": 200 },
-};
-const ALL_LAYERS = ["fort-casing", "fort-line", "fort-tiles"];
+const ALL_LAYERS = ["fort-casing", "fort-line"];
 
 /** Variation depuis le relevé précédent d'un autre tracé (empreinte différente, même méthode) ; null sinon. */
 export function recentChange(h: FortificationsHistory | null): { from: string; to: string; delta: Km } | null {
@@ -144,7 +128,7 @@ export function sourceLine(f: Pick<FortificationsFile, "method" | "source_date">
     : `Tracé DeepStateMap ; statistiques sur le relevé de ${fmtDate(f.source_date)} (tuiles indisponibles)`;
 }
 
-/** Bouton de la couche et, allumée : types (toujours), option de profondeur, bandes si cochée, date du tracé. */
+/** Bouton de la couche et, allumée : types (ou bandes avec l'option de profondeur), option, date du tracé. */
 export function legendHtml(on: boolean, depth: boolean, f: Pick<FortificationsFile, "method" | "source_date"> | null): string {
   const btn = `<button type="button" class="tw-layer-toggle${on ? " on" : ""}" data-layer="${FORT_LAYER}" aria-pressed="${on}">
     <span class="tw-switch" aria-hidden="true"></span>Fortifications russes</button>`;
@@ -152,9 +136,10 @@ export function legendHtml(on: boolean, depth: boolean, f: Pick<FortificationsFi
   const types = `<ul class="tw-fort-types">${DS_TYPES.map((t) => `<li>${swatch(t.color)}${t.label}</li>`).join("")}</ul>`;
   const sub = `<button type="button" class="tw-layer-toggle tw-sub${depth ? " on" : ""}" data-layer="${DEPTH_LAYER}" aria-pressed="${depth}">
     <span class="tw-switch" aria-hidden="true"></span>Profondeur depuis le front</button>`;
-  const bands = depth ? `<p class="tw-fort-sub">Vue d'ensemble (de près : types) :</p><ul class="tw-fort-bands">${BANDS
+  const bands = depth ? `<p class="tw-fort-sub">Couleur par bande :</p><ul class="tw-fort-bands">${BANDS
     .map((b) => `<li>${swatch(BAND_COLOR[b])}${BAND_LABEL[b]} <span class="muted">${BAND_RANGE[b]}</span></li>`).join("")}</ul>` : "";
-  return `${btn}${types}${sub}${bands}<p class="tw-fort-date">${sourceLine(f)}</p><p>Fortifications : ${DECLARER}</p>`;
+  return `${btn}${depth ? "" : types}${sub}${bands}<p class="tw-fort-date">${sourceLine(f)} ; vectorisé et filtré par l'Observatoire
+    (territoire occupé et Russie seulement, précision ≈ 50 m)</p><p>Fortifications : ${DECLARER}</p>`;
 }
 
 /** Bloc du tiroir : km par type × bande, par secteur, et évolution depuis le tracé précédent. */
@@ -218,15 +203,12 @@ export function createFortificationsLens(): Lens {
       ui.drawerExtra.innerHTML = "";
       return;
     }
-    // les tuiles d'abord (de près) : elles ne dépendent pas du fichier
-    scene.addRasterSource(TILES_SRC, DS_TILES);
-    scene.addLayers([TILES_LAYER]);
     await load();
     if (!ctx || !isOn(ctx.store.get())) return;
     const d = isDepth(ctx.store.get());
     if (!shown && data) {
       scene.setSource(SRC, fortFeatures(data));
-      scene.addLayers(fortLayerSpecs(d), "fort-tiles");
+      scene.addLayers(fortLayerSpecs(d));
       shown = true;
       depthShown = d;
     } else if (shown && d !== depthShown) {
