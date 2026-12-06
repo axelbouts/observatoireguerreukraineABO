@@ -48,6 +48,9 @@ drones.
 | Frappes sur la logistique (couche `logistique`) | frappes déjà publiées (sites pétroliers revendiqués, fil OSINT), classées par mots-clés (`pipeline/collectors/logistics.py`), à la ville citée par la source — jamais de site actif localisé ; feu FIRMS à ≤ 3 km et ± 2 jours = « feu confirmé par satellite » ; `data/strikes/logistics.json` | camp de la source |
 | Guerre hybride en Europe | The Record, EUvsDisinfo, Notes from Poland, ERR, LRT English, Yle News ; fils OSINT et géopolitique ; saisie `data/hybrid/incidents.yaml` | camp de la source |
 | Brouillage GNSS (GPS) mesuré en Europe | [GPSJam.org](https://gpsjam.org) (John Wiseman), à partir des données [ADS-B Exchange](https://www.adsbexchange.com) | indépendant |
+| Combats par direction (tiroir) | bilans quotidiens de l'état-major ukrainien, Telegram @GeneralStaffZSU, `data/front/gs_engagements.json` | Ukraine |
+| Brigades ukrainiennes par direction (tiroir) | état-major ukrainien et items ukrainiens du fil OSINT, délai ≥ 7 jours, sans position, `data/forces/ua_sectors.json` | Ukraine |
+| Formations ukrainiennes « frappées » (tiroir) | bilan quotidien du MoD russe (@mod_russia), décomptes par groupement seulement, `data/forces/ru_mod_claims_ua.json` | Russie |
 | Fortifications russes | DeepStateMap (tuiles typées à jour, vectorisées au zoom 10 ; secours : `simple_trenches.geojson` de 2024) | indépendant |
 
 ## Architecture
@@ -174,6 +177,29 @@ antichars, cyan dents de dragon, magenta caponnières, noir autres (bloc `defenc
   sur une image (symboles de quelques pixels, tirets reliés, tracés coupés aux bords des tuiles) : ordre de grandeur,
   comparable d'une semaine à l'autre plutôt qu'exact. Seules les fortifications à moins de 30 km de la zone occupée sont
   comptées (pas les lignes plus profondes en Russie). La bande d'un tracé change avec la ligne de front.
+
+## Indicateurs côté ukrainien (tiroir « Détails »)
+
+Trois blocs, en vue d'ensemble et en mode bataille, sans aucun symbole sur la carte ; fenêtres arrêtées à la date de la
+frise. Collecteurs `pipeline/collectors/ua_general_staff.py` (directions : `ua_directions.py`) et `ru_mod_claims.py`.
+
+- **Combats par direction** (`front/gs_engagements.json`) : le bilan de 08:00 de l'état-major (« Оперативна інформація »)
+  donne le total des « бойових зіткнень » de la veille et, par paragraphe, les attaques par direction (« зафіксовано 12
+  атак », « Тридцять одну атаку », « штурмових дій не проводив » = 0). À défaut, le bilan de 22:00 du jour (`partial`).
+  Les directions sont rattachées aux secteurs et batailles (table `DIRECTIONS`) ; une direction inconnue garde son nom.
+  La somme des directions est inférieure au total publié. Graphique : total par jour et moyenne sur 7 jours.
+- **Brigades ukrainiennes par direction** (`forces/ua_sectors.json`) : brigade de manœuvre nommée avec une direction
+  dans la même phrase (ou la précédente, ou une ville éponyme de la direction) par l'état-major ou un item ukrainien du
+  fil OSINT. Règles impératives, testées : jamais de position ni de localité enregistrée ; sources ukrainiennes déjà
+  publiées seulement ; **aucune mention de moins de 7 jours** (le parcours du canal relit ces messages le lendemain
+  au lieu de les stocker ; l'interface applique aussi le délai à la date de la frise). DCA et aviation exclues.
+- **Revendications russes** (`forces/ru_mod_claims_ua.json`) : dans le bilan quotidien du MoD russe, nombre de
+  formations ukrainiennes dites frappées par groupement (« Север », « Запад », « Южная », « Центр », « Восток »,
+  « Днепр », correspondance avec nos secteurs dans le docstring du collecteur) et nombre de formations numérotées
+  distinctes. Seul ce qui précède « в районах » est lu ; aucun nom de localité ni numéro d'unité n'est écrit.
+  Revendication non vérifiée. **Limite** : depuis mars 2026, le MoD ne publie plus ce bilan détaillé sur Telegram
+  (seulement le paragraphe des frappes ; la suite renvoie vers MAX, hors liste blanche) : la série s'arrête au
+  dernier bilan publié, l'interface le signale.
 
 ## Brouillage GPS mesuré (`data/hybrid/gnss_*.json`)
 

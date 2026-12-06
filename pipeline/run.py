@@ -31,8 +31,10 @@ from pipeline.collectors.losses import (
     UaLossesCollector,
 )
 from pipeline.collectors.osint import OsintCollector
+from pipeline.collectors.ru_mod_claims import RuModUaClaimsCollector
 from pipeline.collectors.strikes_airforce import AirforceCollector
 from pipeline.collectors.strikes_ru_mod import RuModDronesCollector
+from pipeline.collectors.ua_general_staff import UaGeneralStaffCollector
 from pipeline.core import Collector, Context, load_sources, run_all
 from pipeline.geo.weekly import WeeklyFront
 from pipeline.net import allowed_hosts_from, make_fetch
@@ -62,7 +64,9 @@ def build_collectors(sources: dict) -> list[Collector]:
                          OsintCollector(), GeopoliticsCollector(), GeoHighlightsCollector(), ForcesCollector(),
                          BattlesCollector(), BattleForcesCollector(), FrontFramesCollector(),
                          HybridCollector(), RussianOilStrikesCollector(), LogisticsStrikesCollector()] + \
-        ([FortificationsCollector()] if "fortifications" in sources else [])  # après front_frames (dernière image)
+        ([FortificationsCollector()] if "fortifications" in sources else []) + \
+        ([UaGeneralStaffCollector()] if "general_staff_ua" in sources else []) + \
+        ([RuModUaClaimsCollector()] if "ru_mod" in sources else [])  # après le fil OSINT
 
 
 def make_context(data_dir: Path, sources: dict) -> Context:
