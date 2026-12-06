@@ -14,4 +14,7 @@
 .tw-drawer-extra table.tw-table td.decl { color: #9fb0c0; font-size: .72rem; }
 .tw-drawer-extra .tw-logi-list li { margin: .25rem 0; }
 .tw-drawer-extra .lg-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: .3rem; vertical-align: middle; }
+/* carré : frappe russe (couche logistique) */
+.tw-slot .lg-dot.sq, .tw-drawer-extra .lg-dot.sq { border-radius: 1px; }
+.tw-drawer-extra .tw-logi-table tr.total td { border-top: 1px solid var(--glass-line); font-weight: 600; }
 @media (max-width: 700px) { .tw-layer .tw-slot { display: none !important; } }

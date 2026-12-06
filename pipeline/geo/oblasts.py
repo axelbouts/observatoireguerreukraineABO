@@ -46,6 +46,11 @@ def find_oblasts(text: str) -> list[str]:
     return [iso for iso, rx in _RX.items() if rx.search(text)]
 
 
+def oblast_positions(text: str) -> dict[str, int]:
+    """iso -> position de la première mention dans le texte."""
+    return {iso: m.start() for iso, rx in _RX.items() if (m := rx.search(text))}
+
+
 @cache
 def _shapes() -> list[tuple[str, object]]:
     fc = json.loads(OBLASTS_PATH.read_text(encoding="utf-8"))
