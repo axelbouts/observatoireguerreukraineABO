@@ -15,6 +15,12 @@ describe("localités ayant changé de mains", () => {
     expect(fc.features[0].properties!.to).toBe("occupée");
     expect(fc.features[0].geometry).toEqual({ type: "Point", coordinates: [37.5, 48.5] });
   });
+  it("nom en alphabet latin (le répertoire OSM donne le nom ukrainien en cyrillique)", () => {
+    const c = { ...(change("Костянтинівка") as object), name_en: "Kostiantynivka" } as never;
+    expect(changeFeatures([c]).features[0].properties!.name).toBe("Kostiantynivka");
+    const noLatin = { ...(change("Іллінівка") as object), name_en: "" } as never;
+    expect(changeFeatures([noLatin]).features[0].properties!.name).toBe("Іллінівка");
+  });
   it("étiquettes soumises aux collisions (pas de chevauchement)", () => {
     const label = LOC_LAYERS.find((l) => l.type === "symbol")!;
     expect((label.layout as Record<string, unknown>)["text-allow-overlap"]).toBeUndefined();

@@ -118,31 +118,32 @@
 .tl-ends { display: flex; justify-content: space-between; font-size: .66rem; color: #a3acb6; }
 .tl-date { font-variant-numeric: tabular-nums; font-weight: 650; min-width: 7rem; text-align: right; }
 
-/* Cartouches des batailles (vue d'ensemble), ancrés au terrain */
-.tw-cart { display: flex; flex-direction: column; align-items: center; pointer-events: none; z-index: 2; }
+/* Cartouches des batailles (vue d'ensemble) : décalés à l'écart de la ligne de front, reliés au point par un trait */
+.tw-cart { position: relative; width: 0; height: 0; pointer-events: none; z-index: 2; }
 .tw-cart.pin { z-index: 1; }
 .tw-cart button { pointer-events: auto; font: inherit; cursor: pointer; }
-.tw-cart-full { display: grid; justify-items: start; gap: 0; padding: .24rem .5rem .26rem .5rem; line-height: 1.25; border-radius: 9px; color: #fff;
-  text-align: left; border-left: 3px solid #c3ccd5; max-width: 220px; transition: transform .15s ease, background .15s; }
-.tw-cart-full:hover, .tw-cart-full:focus-visible { background: var(--glass-strong); transform: translateY(-2px); }
+.tw-cart-full { position: absolute; display: grid; justify-items: start; gap: 0; padding: .24rem .5rem .26rem .5rem; line-height: 1.25;
+  border-radius: 9px; color: #fff; text-align: left; border-left: 3px solid #c3ccd5; width: max-content; transition: background .15s; }
+.tw-cart-full:hover, .tw-cart-full:focus-visible { background: var(--glass-strong); }
 .tw-cart-full b { font-size: .76rem; font-weight: 650; white-space: nowrap; }
 .tw-cart-full .trend { font-size: .68rem; font-weight: 600; white-space: nowrap; }
 .tw-cart-full .trend.ru { color: var(--ru-c); } .tw-cart-full .trend.ua { color: var(--ua-c); } .tw-cart-full .trend.eq { color: #d6dde4; }
 .tw-cart-full small { font-size: .58rem; color: #9fabb7; white-space: nowrap; }
 .tw-cart:has(.trend.ru) .tw-cart-full { border-left-color: #ff5a43; } .tw-cart:has(.trend.ua) .tw-cart-full { border-left-color: #4aa3ff; }
-.tw-cart-stem { width: 1.5px; height: 14px; background: linear-gradient(rgba(255, 255, 255, .85), rgba(255, 255, 255, .4)); }
-.tw-cart-stem::after { content: ""; display: block; width: 7px; height: 7px; margin: 12px 0 0 -2.75px; border-radius: 50%;
-  background: #fff; box-shadow: 0 0 0 2px rgba(0, 0, 0, .45); }
-.tw-cart-pin { display: none; width: 14px; height: 14px; padding: 0; border-radius: 50%; border: 2px solid #fff; background: #c3ccd5;
-  box-shadow: 0 0 0 3px rgba(0, 0, 0, .35); margin-bottom: -7px; }
+.tw-cart-lead { position: absolute; left: 0; top: 0; overflow: visible; }
+.tw-cart-lead line { stroke: rgba(255, 255, 255, .8); stroke-width: 1.3; filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, .9)); }
+.tw-cart-dot { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: #fff;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, .5); }
+.tw-cart-pin { display: none; position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; padding: 0; border-radius: 50%;
+  border: 2px solid #fff; background: #c3ccd5; box-shadow: 0 0 0 3px rgba(0, 0, 0, .35); }
 .tw-cart-pin.ru { background: #ff5a43; } .tw-cart-pin.ua { background: #4aa3ff; }
-.tw-cart.pin .tw-cart-full, .tw-cart.pin .tw-cart-stem { display: none; }
+.tw-cart.pin .tw-cart-full, .tw-cart.pin .tw-cart-lead, .tw-cart.pin .tw-cart-dot { display: none; }
 .tw-cart.pin .tw-cart-pin { display: block; }
 .tw-cart.pin .tw-cart-pin:hover { transform: scale(1.2); }
 
-/* Cartouche principal de la bataille */
-.tw-kpi { pointer-events: none; padding-top: 10px; }
-.tw-kpi::before { content: ""; display: block; width: 1.5px; height: 92px; margin: 0 auto; background: linear-gradient(rgba(255, 255, 255, .25), rgba(255, 255, 255, .85)); }
+/* Cartouche principal de la bataille : position fixe à droite, sous le bandeau (ne cache plus le terrain) */
+.tw-card { position: absolute; top: 5.4rem; right: var(--gap); z-index: 3; }
+.drawer-open .tw-card { display: none; }
 .tw-kpi-card { pointer-events: auto; border-radius: 12px; padding: .5rem .7rem .45rem; min-width: 250px; font-size: .74rem;
   background: var(--glass-strong); }
 .tw-kpi-card header { display: grid; gap: .1rem; margin-bottom: .3rem; }
@@ -176,4 +177,5 @@
   .tw-legend ul { display: none; }
   .tw-timeline { grid-template-columns: auto 1fr auto; } .tw-timeline select { display: none; }
   .tw-imagery { bottom: 5.8rem; } .tw-legend { bottom: 8rem; }
+  .tw-card { top: 8.6rem; left: var(--gap); } .tw-kpi-card { min-width: 0; }
 }

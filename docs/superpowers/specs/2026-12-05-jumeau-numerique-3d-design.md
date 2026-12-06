@@ -301,4 +301,21 @@ première image 2,2 s.
   (pas de « premier plan / horizon »).
 - Ligne de contact : heuristiques pipeline (écart de 0,03° à la frontière, morceaux < 28 km collés à la frontière
   écartés sauf s'ils s'en éloignent de plus de 0,16°) pour supprimer les artefacts littoraux.
-- Points de localités de la vue d'ensemble vides tant que `localities.json` n'est pas produit par le pipeline.
+- Points de localités de la vue d'ensemble vides tant que `localities.json` n'est pas produit par le pipeline (corrigé, §9.1).
+
+### 9.1 Corrections visuelles après relecture (06/12/2026)
+- Territoire occupé : teinte rouge sombre à 5-6 %% d'opacité ; dégradé côté occupé par une bande de ligne large,
+  floue et décalée à gauche (le pipeline oriente la ligne de contact, territoire occupé toujours à gauche).
+- Ombrage du relief (`hillshade`, lumière rasante nord-ouest 25°, ombres sombres, reflets faibles), source raster-dem
+  distincte, ajouté après la première image ; plus marqué au zoom de bataille.
+- Cartouches de la vue d'ensemble décalés au nord-ouest (puis ouest, nord, nord-est ; jamais au sud, côté occupé),
+  reliés au point par un trait ; ils évitent la ligne de front projetée, les autres points et traits ; 4 au plus
+  déployés, les autres en pastille.
+- Mode bataille : vignette (anneaux sombres de 0,55 R au cercle de découpe, voile uniforme au-delà) plutôt qu'une
+  limitation de caméra : le bord des données s'estompe même en dézoomant. Cartouche de chiffres en position fixe,
+  à droite sous le bandeau.
+- Étiquettes : à l'étranger, seules six capitales voisines (sans Moscou) en vue lointaine ; noms de pays limités
+  aux voisins ; villages et `name:fr` douteux (homonymies, formes russes) remplacés par `name:latin`.
+  « Niou-Iork » était Niu-York, bourg de l'oblast de Donetsk (près de Toretsk), désormais écrit ainsi.
+- Localités : Overpass n'est pas joignable depuis l'environnement de collecte, le répertoire n'avait jamais été
+  créé ; repli sur la couche `place` des tuiles OpenFreeMap (mêmes données OSM). `front/localities.json` existe.

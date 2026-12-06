@@ -71,6 +71,7 @@ export async function startTwin(root: HTMLElement, meta: Meta, opts: { isCurrent
         <div class="tw-drawer-body"></div>
       </aside>
       <div class="tw-legend" aria-label="Légende"></div>
+      <div class="tw-card" hidden></div>
       <div class="tw-imagery" aria-live="polite"></div>
       <div class="tw-tip" role="tooltip" hidden></div>
       <div class="tw-timeline"></div>
@@ -147,6 +148,11 @@ export async function startTwin(root: HTMLElement, meta: Meta, opts: { isCurrent
     drawer: $(".tw-drawer-body"),
     setKpis: (html) => { $(".tw-kpis").innerHTML = html; },
     setLegend: (html) => { $(".tw-legend").innerHTML = html; },
+    setCard(html) {
+      const card = $(".tw-card");
+      card.hidden = !html;
+      card.innerHTML = html ?? "";
+    },
     setTitle(title, back = false) {
       $(".tw-ctx").textContent = title;
       $(".tw-exit").hidden = !back;

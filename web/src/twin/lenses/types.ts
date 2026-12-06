@@ -11,6 +11,8 @@ export interface LensUi {
   setKpis(html: string): void;
   /** Légende compacte en bas à gauche. */
   setLegend(html: string): void;
+  /** Cartouche à position fixe à droite sous le bandeau (chiffres d'une bataille) ; null pour le retirer. */
+  setCard(html: string | null): void;
   /** Titre contextuel du bandeau (« Front », nom de la bataille) et bouton de retour éventuel. */
   setTitle(title: string, back?: boolean): void;
   /** Infobulle près du pointeur (null pour la cacher). */

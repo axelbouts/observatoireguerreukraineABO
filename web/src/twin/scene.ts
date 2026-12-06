@@ -6,7 +6,7 @@ import * as maplibregl from "maplibre-gl";
 import type { LayerSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import { BEFORE_LABELS, buildStyle, TERRAIN_OVERVIEW } from "./basemap";
+import { BEFORE_LABELS, buildStyle, HILLSHADE_BEFORE, HILLSHADE_LAYER, TERRAIN_OVERVIEW } from "./basemap";
 import type { Camera } from "./state";
 
 maplibregl.setWorkerUrl(workerUrl);
@@ -57,7 +57,7 @@ export interface MapLike {
   remove(): void;
 }
 export interface MarkerHandle { setLngLat(ll: [number, number]): void; remove(): void }
-export type Anchor = "bottom" | "top" | "left" | "right";
+export type Anchor = "bottom" | "top" | "left" | "right" | "center";
 export interface Built { map: MapLike; marker(el: HTMLElement, ll: [number, number], anchor?: Anchor): MarkerHandle }
 export type SceneFactory = (container: HTMLElement, mode: "3d" | "2d", cam: Camera) => Built;
 export type GeoJSONData = GeoJSON.FeatureCollection | GeoJSON.Feature;
@@ -152,7 +152,11 @@ export function createScene(container: HTMLElement, opts: { mode: SceneMode; cam
     map.once("load", () => {
       performance.mark("twin:first-frame"); // style chargé et première image de la carte rendue
       isLoaded = true;
-      if (mode === "3d") map.setTerrain({ source: "terrain", exaggeration }); // relief dès l'ouverture
+      if (mode === "3d") {
+        map.setTerrain({ source: "terrain", exaggeration }); // relief dès l'ouverture
+        // ombrage après la première image : dans le style, il retarderait `load` de toutes les tuiles d'altitude
+        map.addLayer(HILLSHADE_LAYER, map.getLayer(HILLSHADE_BEFORE) ? HILLSHADE_BEFORE : undefined);
+      }
       pending.splice(0).forEach((fn) => fn());
       resolve();
     });
@@ -201,7 +205,8 @@ export function createScene(container: HTMLElement, opts: { mode: SceneMode; cam
     },
     addLayers(specs, before = BEFORE_LABELS) {
       whenLoaded(() => {
-        const at = map.getLayer(before) ? before : undefined;
+        // référence absente (couche pas encore ajoutée) : sous les étiquettes, jamais par-dessus
+        const at = map.getLayer(before) ? before : map.getLayer(BEFORE_LABELS) ? BEFORE_LABELS : undefined;
         for (const s of specs) if (!map.getLayer(s.id)) map.addLayer(s, at);
       });
     },
