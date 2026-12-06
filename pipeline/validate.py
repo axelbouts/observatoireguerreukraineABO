@@ -47,6 +47,7 @@ RULES = [
     ("forces/ru_units/index.json", "ru_units_index.schema.json"),
     ("forces/ru_units/????-??-??.json", "ru_units_day.schema.json"),
     ("forces/ru_units_tracks.json", "ru_units_tracks.schema.json"),
+    ("front/fortifications/*.json", "fortifications_cell.schema.json"),
 ]
 
 
