@@ -6,9 +6,9 @@ import { declaredByLabel, escapeHtml, fmt, fmtDate } from "../../labels";
 import type { FiresFile } from "../../strikes/fires";
 import { BEFORE_LABELS, FONT, FONT_BOLD, placesFilter, TERRAIN_BATTLE, TERRAIN_OVERVIEW } from "../basemap";
 import { frameAt, type BattleFrame, type BattleFrames } from "../frames";
-import { areaKm2, BATTLE_STYLE, createFader, frontFeatures } from "../layers";
+import { areaKm2, BATTLE_STYLE, createFader, frontFeatures, VIGNETTE_LAYER, vignetteFeatures } from "../layers";
 import { shortName } from "../overlays";
-import { DEFAULT_CAM, type MarkerHandle } from "../scene";
+import { DEFAULT_CAM } from "../scene";
 import type { Camera, TwinState } from "../state";
 import { unitFeatures, unitIcon, unitsAt, type ForcesFile, type Unit } from "../units";
 import { SOURCE_FRONT, STATUS_COLOR, STATUS_FR } from "./front";
@@ -170,7 +170,7 @@ function sourcingNote(units: Unit[]): string {
 
 const signed = (n: number, cls: string) => `<b class="${cls}">${n > 0 ? "+" : ""}${fmt(n)} km²</b>`;
 
-/** Cartouche principal, ancré à la ville : statut, km² gagnés/perdus depuis le début du suivi et sur 4 semaines. */
+/** Cartouche principal (position fixe à droite de l'écran) : statut, km² gagnés/perdus depuis le début du suivi et sur 4 semaines. */
 export function kpiCartouche(b: Battle, t: string, k: BattleKpi): string {
   const main = mainLocality(b);
   const st = main ? localityStatusAt(main, t) : null;
@@ -247,8 +247,6 @@ export function createBattleLens(): Lens {
   let before: Camera | null = null;
   let token = 0;
   let fader: ReturnType<typeof createFader> | null = null;
-  let kpiMarker: MarkerHandle | null = null;
-  let kpiEl: HTMLElement | null = null;
   const offs: (() => void)[] = [];
   const icons = new Set<string>();
 
@@ -286,14 +284,8 @@ export function createBattleLens(): Lens {
     const f = battleFrame(bf, b.id, s.t);
     ctx.ui.setLegend(legendHtml(f?.date ?? null));
     ctx.ui.drawer.innerHTML = drawerHtml(b, s, units(), fires, picked);
-    const main = mainLocality(b);
-    if (!kpiEl) {
-      kpiEl = document.createElement("div");
-      kpiEl.className = "tw-kpi";
-      // au sud de la ville, côté territoire occupé : la ligne de front et le côté ukrainien restent dégagés
-      kpiMarker = ctx.scene.addMarker(kpiEl, main ? [main.lon, main.lat] : b.center, "top");
-    }
-    kpiEl.innerHTML = kpiCartouche(b, s.t, battleKpi(bf, b.since, s.t));
+    // position fixe à l'écran (et non ancrée au terrain) : le cartouche ne cache plus le sud de la zone
+    ctx.ui.setCard(kpiCartouche(b, s.t, battleKpi(bf, b.since, s.t)));
   };
   const show = (t: string) => {
     if (!ctx || !fader) return;
@@ -306,9 +298,9 @@ export function createBattleLens(): Lens {
     fader?.clear();
     shown = undefined;
     ctx?.scene.removeLayers(BATTLE_POINT_LAYERS.map((l) => l.id));
+    ctx?.scene.removeLayers([VIGNETTE_LAYER.id]);
     ctx?.scene.setFilter(BEFORE_LABELS, placesFilter());
-    kpiMarker?.remove();
-    kpiMarker = null; kpiEl = null;
+    ctx?.ui.setCard(null);
     ctx?.ui.tip(null);
   };
   const enter = async (id: string) => {
@@ -324,6 +316,9 @@ export function createBattleLens(): Lens {
     if (s.t < b.since) ctx.store.set({ t: b.since }, { replace: true });
     ctx.scene.flyTo(battleCamera(b), { terrain: TERRAIN_BATTLE, duration: 2600 });
     bf = null;
+    // vignette au-dessus des données (le bord du cercle de découpe s'estompe), sous les étiquettes et symboles
+    ctx.scene.setSource("battle-vignette", vignetteFeatures(b.center, 2 * b.radius_km));
+    ctx.scene.addLayers([VIGNETTE_LAYER]);
     drawPoints(b, ctx.store.get().t);
     renderUi();
     const loaded = await ctx.frames.battle(id);
@@ -369,7 +364,7 @@ export function createBattleLens(): Lens {
         loadJSON<ForcesFile>("battles/forces.json").catch(() => null),
         loadJSON<FiresFile>("firms/fires.json").catch(() => null),
       ]);
-      fader = createFader(c.scene, "battle", BATTLE_STYLE);
+      fader = createFader(c.scene, "battle", BATTLE_STYLE, VIGNETTE_LAYER.id); // données sous la vignette
       c.ui.drawer.addEventListener("click", onClick);
       window.addEventListener("keydown", onKey);
       const unitAt = (e: { features?: { properties: Record<string, unknown> }[] }) =>

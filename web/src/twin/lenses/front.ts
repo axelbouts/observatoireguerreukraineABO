@@ -21,11 +21,21 @@ export function weekChanges(loc: Pick<LocalitiesFile, "weeks"> | null, frameDate
   return loc.weeks.find((w) => w.snapshot === frameDate)?.changes ?? [];
 }
 
+/** Nom en alphabet latin (le répertoire OSM porte le nom ukrainien en cyrillique dans `name`). */
+export const locName = (c: Pick<Change, "name" | "name_en">) => c.name_en || c.name;
+
+/** Points de la ligne de front, échantillonnés (au plus `max`) : obstacles pour le placement des cartouches. */
+export function frontlineSamples(ml: number[][][] | undefined, max = 1500): [number, number][] {
+  const all = (ml ?? []).flat();
+  const step = Math.max(1, Math.ceil(all.length / max));
+  return all.filter((_, i) => i % step === 0).map((p) => [p[0], p[1]]);
+}
+
 /** Localités ayant changé de mains (sans les allers-retours) : un point par localité, statut d'arrivée. */
 export function changeFeatures(changes: Change[]): GeoJSON.FeatureCollection {
   return { type: "FeatureCollection", features: solid(changes).map((c) => ({
     type: "Feature", geometry: { type: "Point", coordinates: [c.lon, c.lat] },
-    properties: { name: c.name, to: c.to, from: c.from, color: STATUS_COLOR[c.to] ?? "#999" },
+    properties: { name: locName(c), to: c.to, from: c.from, color: STATUS_COLOR[c.to] ?? "#999" },
   })) };
 }
 
@@ -88,7 +98,7 @@ function drawerHtml(s: TwinState, frameDate: string | null, weekly: WeeklyFile |
       <p class="src">Solde net : avancée russe (+) ou reprise ukrainienne (−). Calcul de l'Observatoire sur les cartes ${SOURCE_FRONT}.</p>` : `<p class="src">Pas de bilan hebdomadaire à cette date.</p>`}
     <h3>Localités ayant changé de mains cette semaine</h3>
     ${moved.length ? `<ul class="tw-list">${moved.slice(0, 12).map((c) =>
-      `<li>${escapeHtml(c.name)} <span class="muted">${escapeHtml(STATUS_FR[c.from])} → <b class="${c.to === "occupée" ? "ru" : c.to === "ukrainienne" ? "ua" : ""}">${escapeHtml(STATUS_FR[c.to])}</b></span></li>`).join("")}</ul>
+      `<li>${escapeHtml(locName(c))} <span class="muted">${escapeHtml(STATUS_FR[c.from])} → <b class="${c.to === "occupée" ? "ru" : c.to === "ukrainienne" ? "ua" : ""}">${escapeHtml(STATUS_FR[c.to])}</b></span></li>`).join("")}</ul>
       ${moved.length > 12 ? `<p class="src">… et ${moved.length - 12} autres.</p>` : ""}<p class="src">Selon les cartes ${SOURCE_FRONT}.</p>` : `<p class="src">Aucune (ou données non disponibles à cette date).</p>`}`;
 }
 
@@ -102,6 +112,7 @@ export function createFrontLens(): Lens {
   let fader: ReturnType<typeof createFader> | null = null;
   let carts: ReturnType<typeof mountCartouches> | null = null;
   let shownDate: string | null | undefined;
+  let obstacles: [number, number][] = [];
 
   const onClick = (e: Event) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>("[data-battle]");
@@ -129,7 +140,8 @@ export function createFrontLens(): Lens {
       scene.setSource("front-loc", changeFeatures(changes));
       scene.addLayers(LOC_LAYERS);
     }
-    if (!carts && battles) carts = mountCartouches(scene, battles.battles, (id) => ctx?.store.set({ battle: id }));
+    obstacles = frontlineSamples(frame?.frontline);
+    if (!carts && battles) carts = mountCartouches(scene, battles.battles, (id) => ctx?.store.set({ battle: id }), () => obstacles);
     ui.setTitle("Front");
     ui.setKpis(kpisHtml(frontKpis(weekly, frame ? fd : null)));
     ui.setLegend(legendHtml(frame ? fd : null));

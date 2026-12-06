@@ -60,16 +60,19 @@ def ukraine_border(oblasts_path: Path) -> BaseGeometry | None:
 
 
 def frontline(occ: BaseGeometry, border: BaseGeometry | None) -> BaseGeometry:
-    """Ligne de contact : contour du territoire occupé moins ce qui longe la frontière extérieure."""
+    """Ligne de contact : contour du territoire occupé moins ce qui longe la frontière extérieure.
+
+    Sens de parcours fixé : le territoire occupé est toujours à gauche (anneaux extérieurs anti-horaires, trous
+    horaires), pour que la scène puisse dessiner un dégradé du seul côté occupé (décalage de ligne)."""
     if occ.is_empty:
         return MultiLineString()
-    line = occ.boundary
+    line = shapely.orient_polygons(occ, exterior_cw=False).boundary
     if border is not None:
         line = line.difference(border.buffer(BORDER_GAP))
     parts = [g for g in getattr(line, "geoms", [line]) if isinstance(g, LineString) and not g.is_empty]
     if not parts:
         return MultiLineString()
-    merged = shapely.line_merge(MultiLineString(parts))
+    merged = shapely.line_merge(MultiLineString(parts), directed=True)
     keep = []
     for g in getattr(merged, "geoms", [merged]):
         km = GEOD.geometry_length(g) / 1000

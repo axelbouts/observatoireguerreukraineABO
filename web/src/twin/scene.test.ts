@@ -29,7 +29,7 @@ function fakeScene(mode: SceneMode, opts: { deferLoad?: boolean } = {}) {
     getCenter: () => ({ lng: 37, lat: 48 }), getZoom: () => 6, getPitch: () => 0, getBearing: () => 0,
     getCanvas: () => ({ style: { cursor: "" } }), remove: vi.fn(),
   } satisfies MapLike;
-  layers.push("bg", "lbl-places");
+  layers.push("bg", "veil", "lbl-places");
   const marker = vi.fn(() => ({ setLngLat: vi.fn(), remove: vi.fn() }));
   const scene = createScene(document.createElement("div"), { mode, cam: null }, () => ({ map, marker }));
   const fire = (ev: string, ...a: unknown[]) => handlers[ev]?.forEach((f) => f(...a));
@@ -41,15 +41,20 @@ describe("couches natives", () => {
   it("les couches de données passent sous les étiquettes du fond de carte", () => {
     const { scene, layers } = fakeScene("3d");
     scene.addLayers([{ id: "a", type: "fill", source: "s" }, { id: "b", type: "line", source: "s" }]);
-    expect(layers).toEqual(["bg", "a", "b", "lbl-places"]);
+    expect(layers).toEqual(["bg", "hillshade", "veil", "a", "b", "lbl-places"]);
+  });
+  it("couche de référence absente : on insère quand même sous les étiquettes, jamais par-dessus", () => {
+    const { scene, layers } = fakeScene("3d");
+    scene.addLayers([{ id: "a", type: "fill", source: "s" }], "absente");
+    expect(layers.indexOf("a")).toBeLessThan(layers.indexOf("lbl-places"));
   });
   it("ajout idempotent, retrait des couches absentes ignoré", () => {
     const { scene, layers, map } = fakeScene("3d");
     scene.addLayers([{ id: "a", type: "fill", source: "s" }]);
     scene.addLayers([{ id: "a", type: "fill", source: "s" }]);
-    expect(map.addLayer).toHaveBeenCalledOnce();
+    expect(map.addLayer.mock.calls.filter(([s]) => s.id === "a")).toHaveLength(1);
     scene.removeLayers(["a", "zz"]);
-    expect(layers).toEqual(["bg", "lbl-places"]);
+    expect(layers).toEqual(["bg", "hillshade", "veil", "lbl-places"]);
   });
   it("setSource crée la source puis remplace ses données", () => {
     const { scene, map, sources } = fakeScene("3d");
@@ -91,6 +96,14 @@ describe("caméra et relief", () => {
     scene.flyTo({ pitch: 30 }, { terrain: 1.3 });
     expect(map.setTerrain).toHaveBeenLastCalledWith({ source: "terrain", exaggeration: 1.3 });
     expect(map.flyTo).toHaveBeenLastCalledWith(expect.objectContaining({ pitch: 30 }));
+  });
+  it("ombrage du relief ajouté après la première image en 3D (pas en 2D)", async () => {
+    const three = fakeScene("3d");
+    await three.scene.ready;
+    expect(three.map.addLayer).toHaveBeenCalledWith(expect.objectContaining({ id: "hillshade", type: "hillshade" }), "veil");
+    const two = fakeScene("2d");
+    await two.scene.ready;
+    expect(two.map.addLayer).not.toHaveBeenCalled();
   });
   it("relief demandé avant le chargement : appliqué au chargement", () => {
     const { scene, map, fire } = fakeScene("3d", { deferLoad: true });
