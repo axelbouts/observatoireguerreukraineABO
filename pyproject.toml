@@ -10,6 +10,7 @@ dependencies = [
   "jsonschema>=4.22",
   "PyYAML>=6.0",
   "h3>=4.1",
+  "pillow>=11",
 ]
 
 [project.optional-dependencies]

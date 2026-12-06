@@ -37,7 +37,7 @@ function serve(route: Route, log: TileLog): Promise<void> | null {
     return route.fulfill({ status: 200, body: TERRAIN, contentType: "image/png" });
   }
   if (url.host === "st2.deepstatemap.live" && url.pathname.startsWith("/trenches/")) {
-    count(url.host); // tracé détaillé des fortifications (mode bataille, zoom ≥ 12)
+    count(url.host); // tracé typé des fortifications (dès la vue d'ensemble)
     return route.fulfill({ status: 200, body: TRENCHES, contentType: "image/webp" });
   }
   if (url.host === "tiles.openfreemap.org") {

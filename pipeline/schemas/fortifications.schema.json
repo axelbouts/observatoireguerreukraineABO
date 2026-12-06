@@ -1,13 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Fortifications russes par bande de profondeur (DeepStateMap)",
+  "title": "Fortifications russes par type et par bande de profondeur (DeepStateMap)",
   "type": "object",
-  "required": ["updated", "front_date", "source", "bands_km", "lines", "stats"],
+  "required": ["updated", "front_date", "source", "method", "source_date", "tiles", "types", "bands_km", "lines", "stats"],
   "$defs": {
-    "ml": {"type": "object", "required": ["type", "coordinates"], "properties": {
-      "type": {"const": "MultiLineString"},
-      "coordinates": {"type": "array", "items": {"type": "array", "minItems": 2,
-        "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}}}}},
+    "coords": {"type": "array", "items": {"type": "array", "minItems": 2,
+      "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}}},
+    "type": {"enum": ["trenches", "ditches", "teeth", "caponiers", "other", "untyped"]},
+    "byType": {"type": "object", "propertyNames": {"$ref": "#/$defs/type"},
+      "additionalProperties": {"$ref": "#/$defs/coords"}},
     "km": {"type": "object", "required": ["first", "second", "rear", "total"],
       "properties": {"first": {"type": "number", "minimum": 0}, "second": {"type": "number", "minimum": 0},
                      "rear": {"type": "number", "minimum": 0}, "total": {"type": "number", "minimum": 0}}}
@@ -18,11 +19,28 @@
                    "description": "Image du front servant au filtre de sécurité et au classement"},
     "source": {"type": "object", "required": ["name", "url", "declared_by"],
       "properties": {"name": {"type": "string"}, "url": {"type": "string"}, "declared_by": {"const": "independent"}}},
+    "method": {"enum": ["tiles", "vector-2024"],
+               "description": "tiles : tuiles raster à jour vectorisées ; vector-2024 : ancien vecteur (secours)"},
+    "source_date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "description": "Dernière modification du tracé (en-tête Last-Modified le plus récent des tuiles)"},
+    "tiles": {"oneOf": [{"type": "null"}, {"type": "object",
+      "required": ["zoom", "count", "missing", "fetched", "sha256"],
+      "properties": {"zoom": {"type": "integer"}, "count": {"type": "integer", "minimum": 0, "maximum": 1000},
+                     "missing": {"type": "integer", "minimum": 0},
+                     "fetched": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+                     "last_modified": {"type": ["string", "null"]},
+                     "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}}]},
+    "types": {"type": "array", "items": {"$ref": "#/$defs/type"}},
     "bands_km": {"type": "object", "required": ["first", "second", "rear"]},
     "lines": {"type": "object", "required": ["first", "second", "rear"],
-      "properties": {"first": {"$ref": "#/$defs/ml"}, "second": {"$ref": "#/$defs/ml"}, "rear": {"$ref": "#/$defs/ml"}}},
-    "stats": {"type": "object", "required": ["km", "sectors"], "properties": {
+      "properties": {"first": {"$ref": "#/$defs/byType"}, "second": {"$ref": "#/$defs/byType"},
+                     "rear": {"$ref": "#/$defs/byType"}}},
+    "stats": {"type": "object", "required": ["km", "by_type", "sectors"], "properties": {
       "km": {"$ref": "#/$defs/km"},
-      "sectors": {"type": "object", "additionalProperties": {"$ref": "#/$defs/km"}}}}
+      "by_type": {"type": "object", "propertyNames": {"$ref": "#/$defs/type"},
+                  "additionalProperties": {"$ref": "#/$defs/km"}},
+      "sectors": {"type": "object", "additionalProperties": {"allOf": [{"$ref": "#/$defs/km"}, {"type": "object",
+        "required": ["by_type"], "properties": {"by_type": {"type": "object",
+          "additionalProperties": {"type": "number", "minimum": 0}}}}]}}}}
   }
 }
