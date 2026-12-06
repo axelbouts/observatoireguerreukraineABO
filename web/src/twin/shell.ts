@@ -7,6 +7,7 @@ import type { StrikesFile } from "../strikes/aggregate";
 import { imageryCredit, imageryLabel } from "./basemap";
 import { createFrameCache } from "./frames";
 import { createBattleLens } from "./lenses/battle";
+import { createFortificationsLens } from "./lenses/fortifications";
 import { createFrontLens } from "./lenses/front";
 import type { Lens, LensContext, LensUi } from "./lenses/types";
 import { createScene, hasWebGL2, sceneMode } from "./scene";
@@ -68,9 +69,9 @@ export async function startTwin(root: HTMLElement, meta: Meta, opts: { isCurrent
       <div class="tw-mode" hidden></div>
       <aside class="tw-drawer" id="tw-drawer" aria-label="Détails" aria-hidden="true">
         <button type="button" class="tw-drawer-close" aria-label="Fermer les détails">×</button>
-        <div class="tw-drawer-body"></div>
+        <div class="tw-drawer-body"><div class="tw-drawer-main"></div><div class="tw-drawer-extra"></div></div>
       </aside>
-      <div class="tw-legend" aria-label="Légende"></div>
+      <div class="tw-legend" aria-label="Légende"><div class="tw-legend-main"></div><div class="tw-legend-extra"></div></div>
       <div class="tw-card" hidden></div>
       <div class="tw-imagery" aria-live="polite"></div>
       <div class="tw-tip" role="tooltip" hidden></div>
@@ -145,9 +146,11 @@ export async function startTwin(root: HTMLElement, meta: Meta, opts: { isCurrent
 
   const tipEl = $(".tw-tip");
   const ui: LensUi = {
-    drawer: $(".tw-drawer-body"),
+    drawer: $(".tw-drawer-main"),
+    drawerExtra: $(".tw-drawer-extra"),
+    legendExtra: $(".tw-legend-extra"),
     setKpis: (html) => { $(".tw-kpis").innerHTML = html; },
-    setLegend: (html) => { $(".tw-legend").innerHTML = html; },
+    setLegend: (html) => { $(".tw-legend-main").innerHTML = html; },
     setCard(html) {
       const card = $(".tw-card");
       card.hidden = !html;
@@ -177,7 +180,7 @@ export async function startTwin(root: HTMLElement, meta: Meta, opts: { isCurrent
 
   // pas d'attente du fond de carte : tiroir et frise n'en dépendent pas
   const ctx: LensContext = { scene, store, frames, ui, meta };
-  const lenses: Lens[] = [createFrontLens(), createBattleLens(), ...(opts.extraLenses ?? []).map((f) => f())];
+  const lenses: Lens[] = [createFrontLens(), createBattleLens(), createFortificationsLens(), ...(opts.extraLenses ?? []).map((f) => f())];
   const teardown = () => {
     window.clearTimeout(basemapTimer);
     window.removeEventListener("keydown", onKey, true);

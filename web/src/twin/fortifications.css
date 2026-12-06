@@ -1,0 +1,21 @@
+/* Couche « Fortifications russes » : interrupteur dans la légende, échantillons, bloc du tiroir. */
+.tw-legend-extra:not(:empty) { margin-top: .45rem; padding-top: .45rem; border-top: 1px solid var(--glass-line); }
+.tw-layer-toggle { display: flex; align-items: center; gap: .5rem; width: 100%; background: none; border: 0; padding: .1rem 0;
+  color: #e6ebf0; font: inherit; font-size: .74rem; font-weight: 600; cursor: pointer; text-align: left; }
+.tw-layer-toggle:hover { color: #fff; }
+.tw-switch { position: relative; flex: none; width: 26px; height: 14px; border-radius: 999px; background: rgba(255, 255, 255, .16);
+  border: 1px solid rgba(255, 255, 255, .22); transition: background .15s; }
+.tw-switch::after { content: ""; position: absolute; top: 1px; left: 1px; width: 10px; height: 10px; border-radius: 50%; background: #cfd6dd;
+  transition: transform .15s, background .15s; }
+.tw-layer-toggle.on .tw-switch { background: rgba(255, 170, 40, .45); border-color: #ffb13b; }
+.tw-layer-toggle.on .tw-switch::after { transform: translateX(12px); background: #ffd23f; }
+.tw-legend .tw-fort-bands, .tw-legend .tw-fort-types { margin-top: .3rem; }
+.tw-legend .tw-fort-types { grid-template-columns: 1fr 1fr; column-gap: .6rem; }
+.twin i.lg-fort { display: inline-block; flex: none; width: 18px; height: 4px; border-radius: 2px; vertical-align: middle;
+  box-shadow: 0 0 0 1px rgba(18, 12, 6, .8); }
+.tw-legend p.tw-fort-sub { margin: .35rem 0 0; color: #d6dde4; font-size: .68rem; }
+.tw-drawer-extra:not(:empty) { margin-top: .3rem; }
+.tw-fort-sectors { margin-top: .4rem; font-size: .78rem; }
+@media (max-width: 760px) {
+  .tw-legend .tw-fort-bands, .tw-legend .tw-fort-types { display: none; }
+}

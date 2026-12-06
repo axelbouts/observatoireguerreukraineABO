@@ -60,6 +60,9 @@ export interface MarkerHandle { setLngLat(ll: [number, number]): void; remove():
 export type Anchor = "bottom" | "top" | "left" | "right" | "center";
 export interface Built { map: MapLike; marker(el: HTMLElement, ll: [number, number], anchor?: Anchor): MarkerHandle }
 export type SceneFactory = (container: HTMLElement, mode: "3d" | "2d", cam: Camera) => Built;
+export interface RasterSourceSpec {
+  tiles: string[]; tileSize: number; minzoom?: number; maxzoom?: number; bounds?: [number, number, number, number]; attribution?: string;
+}
 export type GeoJSONData = GeoJSON.FeatureCollection | GeoJSON.Feature;
 export interface LayerEvent { features?: { properties: Record<string, unknown> }[]; lngLat?: { lng: number; lat: number } }
 
@@ -67,6 +70,8 @@ export interface Scene {
   mode: SceneMode;
   /** Crée la source GeoJSON ou remplace ses données. */
   setSource(id: string, data: GeoJSONData): void;
+  /** Crée une source de tuiles raster (sans effet si elle existe déjà). */
+  addRasterSource(id: string, spec: RasterSourceSpec): void;
   /** Ajoute les couches absentes, sous les étiquettes du fond de carte sauf `before` explicite. */
   addLayers(specs: LayerSpecification[], before?: string): void;
   removeLayers(ids: string[]): void;
@@ -100,7 +105,7 @@ function emptyScene(cam: Camera | null): Scene {
   const noop = () => {};
   return {
     mode: "none", ready: Promise.resolve(), loaded: () => false, camera: () => c,
-    setSource: noop, addLayers: noop, removeLayers: noop, setPaint: noop, addImage: noop,
+    setSource: noop, addRasterSource: noop, addLayers: noop, removeLayers: noop, setPaint: noop, addImage: noop,
     addMarker: () => ({ setLngLat: noop, remove: noop }), setFilter: noop, project: () => null, onLayer: () => noop, onMove: () => noop,
     setCursor: noop, flyTo: noop, onCamera: noop, onImageryFailure: noop, imageryReceived: () => false, destroy: noop,
   };
@@ -202,6 +207,9 @@ export function createScene(container: HTMLElement, opts: { mode: SceneMode; cam
         if (src?.setData) src.setData(data);
         else map.addSource(id, { type: "geojson", data, tolerance: 0.2 });
       });
+    },
+    addRasterSource(id, spec) {
+      whenLoaded(() => { if (!map.getSource(id)) map.addSource(id, { type: "raster", ...spec }); });
     },
     addLayers(specs, before = BEFORE_LABELS) {
       whenLoaded(() => {

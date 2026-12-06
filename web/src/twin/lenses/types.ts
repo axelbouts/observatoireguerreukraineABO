@@ -7,6 +7,9 @@ import type { LensId, Store, TwinState } from "../state";
 export interface LensUi {
   /** Contenu du tiroir « Détails ». */
   drawer: HTMLElement;
+  /** Blocs des couches optionnelles, sous le contenu du tiroir et sous la légende (non réécrits par les lentilles). */
+  drawerExtra: HTMLElement;
+  legendExtra: HTMLElement;
   /** Trois chiffres clés du bandeau haut (HTML, chacun avec son déclarant). */
   setKpis(html: string): void;
   /** Légende compacte en bas à gauche. */
@@ -23,7 +26,7 @@ export interface LensUi {
 export interface LensContext { scene: Scene; store: Store; frames: FrameCache; ui: LensUi; meta: Meta }
 
 export interface Lens {
-  id: LensId | "bataille";
+  id: LensId | "bataille" | "fortifications";
   label: string;
   activate(ctx: LensContext): Promise<void>;
   update(s: TwinState, prev: TwinState): Promise<void>;
