@@ -31,6 +31,7 @@ from pipeline.collectors.losses import (
     UaLossesCollector,
 )
 from pipeline.collectors.osint import OsintCollector
+from pipeline.collectors.ru_capture_claims import RuCaptureClaimsCollector
 from pipeline.collectors.ru_mod_claims import RuModUaClaimsCollector
 from pipeline.collectors.strikes_airforce import AirforceCollector
 from pipeline.collectors.strikes_ru_mod import RuModDronesCollector
@@ -66,7 +67,8 @@ def build_collectors(sources: dict) -> list[Collector]:
                          HybridCollector(), RussianOilStrikesCollector(), LogisticsStrikesCollector()] + \
         ([FortificationsCollector()] if "fortifications" in sources else []) + \
         ([UaGeneralStaffCollector()] if "general_staff_ua" in sources else []) + \
-        ([RuModUaClaimsCollector()] if "ru_mod" in sources else [])  # après le fil OSINT
+        ([RuModUaClaimsCollector()] if "ru_mod" in sources else []) + \
+        ([RuCaptureClaimsCollector()] if "ru_mod" in sources else [])  # après localités, batailles et fil OSINT
 
 
 def make_context(data_dir: Path, sources: dict) -> Context:

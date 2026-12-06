@@ -94,3 +94,23 @@ def test_crawler_retries_transient_network_errors(monkeypatch):
             raise OSError("Connection reset by peer")
         return b"ok"
     assert telegram._fetch_retry(flaky, "https://t.me/s/x") == b"ok" and len(calls) == 2
+
+
+class HoleChannel(FakeChannel):
+    """Messages 181..200 supprimés ; comme sur @mod_russia, la page juste au-dessus du trou revient vide."""
+
+    def page(self, before=None):
+        if before == 201:
+            return b"<html><body></body></html>"
+        if before is not None and 181 <= before - 1 <= 200:
+            before = 181
+        return super().page(before)
+
+
+def test_empty_page_above_deleted_posts_is_not_channel_start(tmp_path):
+    ch = HoleChannel(1, 400)
+    for _ in range(10):
+        status, out = run(tmp_path, ch, 5)
+    assert status["status"] == "ok"
+    assert ids(out) == set(range(10, 401, 10)) - {190, 200}  # 190 et 200 supprimés, rien d'autre ne manque
+    assert out["backfill_complete"] is True

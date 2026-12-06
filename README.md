@@ -51,6 +51,7 @@ drones.
 | Combats par direction (tiroir) | bilans quotidiens de l'état-major ukrainien, Telegram @GeneralStaffZSU, `data/front/gs_engagements.json` | Ukraine |
 | Brigades ukrainiennes par direction (tiroir) | état-major ukrainien et items ukrainiens du fil OSINT, délai ≥ 7 jours, sans position, `data/forces/ua_sectors.json` | Ukraine |
 | Formations ukrainiennes « frappées » (tiroir) | bilan quotidien du MoD russe (@mod_russia), décomptes par groupement seulement, `data/forces/ru_mod_claims_ua.json` | Russie |
+| Prises revendiquées vs carte (tiroir, couche `claims`) | messages « освободили … » du MoD russe (@mod_russia) depuis le 01/01/2025 × DeepStateMap ; noms russes des localités : OpenStreetMap `name:ru` (tuiles OpenFreeMap, cache 90 j `data/geo/places_front.json`) ; `data/front/ru_capture_claims.json` | Russie (revendication) / indépendant (carte) |
 | Fortifications russes | DeepStateMap (tuiles typées à jour, vectorisées au zoom 12 ; secours : `simple_trenches.geojson` de 2024) | indépendant |
 
 ### Couche « Frappes sur la logistique »
@@ -246,6 +247,39 @@ frise. Collecteurs `pipeline/collectors/ua_general_staff.py` (directions : `ua_d
   Revendication non vérifiée. **Limite** : depuis mars 2026, le MoD ne publie plus ce bilan détaillé sur Telegram
   (seulement le paragraphe des frappes ; la suite renvoie vers MAX, hors liste blanche) : la série s'arrête au
   dernier bilan publié, l'interface le signale.
+
+## Revendications russes vs carte (`data/front/ru_capture_claims.json`)
+
+Les localités dont le ministère russe de la Défense annonce la prise, confrontées à la carte DeepStateMap
+(`pipeline/collectors/ru_capture_claims.py`, `web/src/twin/lenses/claims.ts`). Toujours affiché « déclaré par la
+Russie (MoD) » et « carte : DeepStateMap ».
+
+- **Collecte** : aperçu public `t.me/s/mod_russia`, parcours progressif (`crawl_channel`, état persistant, 80 pages au
+  plus par collecte) jusqu'au 01/01/2025. Une page vide au-dessus de messages supprimés n'est plus prise pour le début
+  du canal : des identifiants plus bas sont sondés avant de conclure.
+- **Extraction** : phrases « освободили / освобожден / взяли под контроль / овладели … населенный пункт X » ; nom remis
+  au nominatif, oblast (« ДНР », « Запорожской области ») et groupement cités. Récits historiques et messages sans
+  acteur militaire écartés. Les annonces répétées d'une même localité à moins de 45 jours sont fusionnées (liens vers
+  les messages conservés). Aucun nom d'unité n'est stocké (ni russe, ni ukrainienne).
+- **Localisation** : nom russe OpenStreetMap (`name:ru`) des localités d'une bande de ±0,3° autour du front, sinon
+  squelette consonantique et translittération comparés au nom ukrainien, plus une table d'anciens noms
+  (Красноармейск → Покровськ…). Entre homonymes : oblast cité, distance à la limite occupée/contestée à la date de la
+  revendication (≤ 30 km), groupement russe, « город ». Doute (deux candidats à moins de 8 km d'écart) ou aucun
+  candidat : **« non localisée »**, jamais de choix au hasard. Région de Koursk ou de Belgorod : « hors Ukraine ».
+- **Statut** (carte DeepStateMap, snapshot le plus proche) : occupée avant la revendication (carte en avance) ;
+  confirmée (occupée sous 30 jours) ; confirmée tardivement ; contestée (zone grise) ; non confirmée ; en attente
+  (revendication de moins de 30 jours). Délai = date de la carte − date de la revendication, signé (négatif : la carte
+  était en avance). % confirmées = (occupée avant + confirmée) / localisées évaluées. Agrégats par mois, secteur et
+  bataille.
+- **Interface** : bloc « Revendications russes vs carte » du tiroir (vue d'ensemble et bataille : nombre, %
+  confirmées, délai médian, dernières revendications avec statut et lien vers le message) ; couche facultative
+  `layers=claims` (désactivée par défaut), points colorés par statut sur 90 jours avant la date de la frise.
+- **Sécurité** : uniquement des localités revendiquées par la Russie, au centre OpenStreetMap de la localité ; aucune
+  position ni unité ukrainienne.
+- **Limites** : snapshots DeepStateMap hebdomadaires avant octobre 2026 (précision du délai dans `lag_precision_days`) ;
+  statut calculé avec le recul d'aujourd'hui (la frise filtre par date sans recalculer le statut) ; homonymes et
+  petites localités absentes des tuiles z11 ; depuis mars 2026 le MoD ne publie sur Telegram qu'une partie de ses
+  annonces (le reste sur MAX, hors liste blanche).
 
 ## Brouillage GPS mesuré (`data/hybrid/gnss_*.json`)
 

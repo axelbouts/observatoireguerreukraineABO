@@ -18,6 +18,8 @@ from typing import Any
 
 log = logging.getLogger(__name__)
 
+EMPTY_PAGE_PROBES = (10, 30, 100, 300)  # sondes sous une page vide avant de conclure au début du canal
+
 
 def plain(fragment: str) -> str:
     text = re.sub(r"<br\s*/?>", "\n", fragment)
@@ -86,7 +88,21 @@ def crawl_channel(fetch: Callable[[str], bytes], feed: str, state: dict[str, Any
             except ValueError:
                 if before is None:
                     raise  # la page d'accueil du canal doit toujours contenir des messages
-                return lowest, True  # page vide : début du canal atteint
+                # Telegram renvoie parfois une page vide juste au-dessus d'une série de messages supprimés
+                # (@mod_russia : ?before=53874 vide, ?before=53860 non) : on sonde plus bas avant de conclure.
+                posts = []
+                for step in EMPTY_PAGE_PROBES:
+                    if before - step <= stop_at + 1 or budget[0] <= 0:
+                        break
+                    budget[0] -= 1
+                    try:
+                        posts = parse_channel_page(
+                            _fetch_retry(fetch, f"{feed}?before={before - step}").decode("utf-8"), channel)
+                        break
+                    except ValueError:
+                        continue
+                if not posts:
+                    return lowest, budget[0] > 0  # page vide : début du canal atteint (sauf budget épuisé)
             if delay:
                 time.sleep(delay)
             for p in posts:

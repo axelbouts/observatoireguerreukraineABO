@@ -51,6 +51,8 @@ RULES = [
     ("front/gs_engagements.json", "gs_engagements.schema.json"),
     ("forces/ua_sectors.json", "ua_sectors.schema.json"),
     ("forces/ru_mod_claims_ua.json", "ru_mod_claims_ua.schema.json"),
+    ("front/ru_capture_claims.json", "ru_capture_claims.schema.json"),
+    ("geo/places_front.json", "places_front.schema.json"),
 ]
 
 

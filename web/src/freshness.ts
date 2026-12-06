@@ -19,6 +19,7 @@ export const COLLECTOR_LABELS: Record<string, string> = {
   front_isw: "Front (ISW)",
   front_weekly: "Bilan hebdomadaire",
   strikes_airforce: "Frappes (armée de l'air UA)",
+  ru_capture_claims: "Prises revendiquées (MoD russe)",
 };
 
 /** Âge maximal attendu (heures) des sources qui ne publient pas chaque jour ; 48 h pour les autres. */
@@ -26,6 +27,7 @@ export const MAX_AGE_HOURS: Record<string, number> = {
   front_isw: 7 * 24, front_weekly: 8 * 24, geopolitics_highlights: 7 * 24, energy_ru_oil: 10 * 24,
   aid_kiel: 45 * 24, losses_mediazona: 21 * 24, losses_statements: 60 * 24, drones_production: 400 * 24,
   fortifications: 10 * 24, localities: 8 * 24, battles: 8 * 24, front_frames: 8 * 24, hybrid: 7 * 24,
+  ru_capture_claims: 7 * 24, // le MoD n'annonce pas une prise chaque jour
 };
 
 export interface Issue { text: string; level: "err" | "warn" }

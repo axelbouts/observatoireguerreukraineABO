@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Localités dont le MoD russe revendique la prise, confrontées à la carte DeepStateMap",
+  "type": "object",
+  "required": ["source", "declared_by", "map_source", "updated", "since", "latest_map", "window_days", "state",
+               "totals", "by_month", "by_sector", "by_battle", "claims"],
+  "$defs": {
+    "day": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+    "status": {"enum": ["occupee_avant", "confirmee", "confirmee_tardive", "contestee", "non_confirmee", "en_attente",
+                        "non_localisee", "hors_ukraine"]},
+    "map_status": {"enum": ["ukrainienne", "contestée", "occupée", null]},
+    "stats": {
+      "type": "object",
+      "required": ["claims", "by_status", "evaluated", "confirmed", "pct_confirmed", "median_lag_days", "map_ahead",
+                   "map_after"],
+      "properties": {
+        "month": {"type": "string", "pattern": "^\\d{4}-\\d{2}$"},
+        "claims": {"type": "integer", "minimum": 0},
+        "by_status": {"type": "object", "propertyNames": {"$ref": "#/$defs/status"},
+                      "additionalProperties": {"type": "integer", "minimum": 1}},
+        "evaluated": {"type": "integer", "minimum": 0},
+        "confirmed": {"type": "integer", "minimum": 0},
+        "pct_confirmed": {"type": ["number", "null"], "minimum": 0, "maximum": 100},
+        "median_lag_days": {"type": ["number", "null"]},
+        "map_ahead": {"type": "integer", "minimum": 0},
+        "map_after": {"type": "integer", "minimum": 0}
+      }
+    }
+  },
+  "properties": {
+    "source": {"type": "object", "required": ["name", "url"],
+               "properties": {"name": {"type": "string"}, "url": {"type": "string", "pattern": "^https://"}}},
+    "declared_by": {"const": "RU"},
+    "map_source": {"type": "object", "required": ["name", "url"],
+                   "properties": {"name": {"type": "string"}, "url": {"type": "string", "pattern": "^https://"}}},
+    "updated": {"$ref": "#/$defs/day"},
+    "error": {"type": ["string", "null"]},
+    "since": {"$ref": "#/$defs/day"},
+    "latest_map": {"anyOf": [{"$ref": "#/$defs/day"}, {"type": "null"}]},
+    "last_claim": {"anyOf": [{"$ref": "#/$defs/day"}, {"type": "null"}]},
+    "window_days": {"type": "integer", "minimum": 1},
+    "max_front_km": {"type": "number"},
+    "note": {"type": "string"},
+    "state": {"type": "object", "required": ["newest", "oldest", "done", "gaps"]},
+    "totals": {"$ref": "#/$defs/stats"},
+    "by_month": {"type": "array", "items": {"$ref": "#/$defs/stats", "required": ["month"]}},
+    "by_sector": {"type": "object", "additionalProperties": {"$ref": "#/$defs/stats"}},
+    "by_battle": {"type": "object", "additionalProperties": {"$ref": "#/$defs/stats"}},
+    "claims": {"type": "array", "items": {
+      "type": "object",
+      "required": ["date", "name_ru", "oblast", "group", "posts", "n_posts", "status", "match", "reason", "sector",
+                   "battle", "status_on_claim", "status_now", "lag_days", "lag_precision_days", "map_date"],
+      "additionalProperties": false,
+      "properties": {
+        "date": {"$ref": "#/$defs/day"},
+        "name_ru": {"type": "string", "minLength": 2},
+        "oblast": {"type": ["string", "null"], "pattern": "^(UA-\\d{2}|RU)$"},
+        "oblast_fr": {"type": ["string", "null"]},
+        "group": {"type": ["string", "null"]},
+        "town": {"type": "boolean"},
+        "posts": {"type": "array", "minItems": 1, "items": {
+          "type": "object", "required": ["date", "post_id", "url"], "additionalProperties": false,
+          "properties": {"date": {"$ref": "#/$defs/day"}, "post_id": {"type": "integer"},
+                         "url": {"type": "string", "pattern": "^https://t\\.me/"}}}},
+        "n_posts": {"type": "integer", "minimum": 1},
+        "status": {"$ref": "#/$defs/status"},
+        "reason": {"type": ["string", "null"]},
+        "match": {"oneOf": [{"type": "null"}, {
+          "type": "object", "required": ["id", "name", "lat", "lon", "method", "front_km"],
+          "properties": {"id": {"type": "integer"}, "name": {"type": "string"}, "name_en": {"type": "string"},
+                         "lat": {"type": "number"}, "lon": {"type": "number"},
+                         "method": {"enum": ["ru", "exact", "alias", "approx"]}, "front_km": {"type": "number"},
+                         "oblast": {"type": "string"}}}]},
+        "sector": {"type": ["string", "null"]},
+        "battle": {"type": ["string", "null"]},
+        "status_on_claim": {"$ref": "#/$defs/map_status"},
+        "status_now": {"$ref": "#/$defs/map_status"},
+        "lag_days": {"type": ["integer", "null"]},
+        "lag_precision_days": {"type": ["integer", "null"]},
+        "map_date": {"anyOf": [{"$ref": "#/$defs/day"}, {"type": "null"}]}
+      }}}
+  }
+}
