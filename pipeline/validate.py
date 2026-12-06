@@ -42,6 +42,8 @@ RULES = [
     ("front/attack_directions/index.json", "front_attack_index.schema.json"),
     ("front/attack_directions/*.json", "front_attack_directions.schema.json"),
     ("strikes/logistics.json", "strikes_logistics.schema.json"),
+    ("front/fortifications.json", "fortifications.schema.json"),
+    ("front/fortifications_history.json", "fortifications_history.schema.json"),
 ]
 
 
