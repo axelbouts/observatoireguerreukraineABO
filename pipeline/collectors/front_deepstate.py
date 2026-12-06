@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from pipeline.collectors.attack_directions import attack_file, load_occupied, write_attack_index
+from pipeline.collectors.ru_units import merge_catalog, units_file, write_units_outputs
 from pipeline.core import Context, source_ref, write_json_atomic
 from pipeline.geo.normalize import classify_deepstate, dissolve, simplify, to_geojson
 
@@ -17,6 +18,7 @@ DAILY_WINDOW_DAYS = 60
 RETENTION_DAYS = 365
 MAX_DOWNLOADS = 400
 MAX_ARROW_BACKFILL = 40  # snapshots déjà stockés re-téléchargés par exécution pour en extraire les flèches
+MAX_UNIT_BACKFILL = 60  # idem pour les marqueurs d'unités russes (un seul téléchargement si les deux manquent)
 
 
 def _created(item: dict[str, Any]) -> datetime:
@@ -120,8 +122,10 @@ class DeepStateCollector:
     name = "front_deepstate"
     data_date: str | None = None
 
-    def __init__(self, max_arrow_backfill: int = MAX_ARROW_BACKFILL):
+    def __init__(self, max_arrow_backfill: int = MAX_ARROW_BACKFILL, max_unit_backfill: int = MAX_UNIT_BACKFILL):
         self.max_arrow_backfill = max_arrow_backfill
+        self.max_unit_backfill = max_unit_backfill
+        self.unit_meta: dict[str, dict[str, Any]] = {}
 
     def collect(self, ctx: Context) -> list[Path]:
         src = ctx.sources["deepstate"]
@@ -150,15 +154,13 @@ class DeepStateCollector:
             write_json_atomic(path, snap)
             ids[day.isoformat()] = sid
             written.append(path)
-            try:
-                written.append(self._write_arrows(front, raw, src, day))
-            except Exception as exc:  # les flèches sont un à-côté : le front reste écrit
-                log.warning("flèches du %s ignorées : %s", day, exc)
+            written += self._write_extras(ctx.data_dir, raw, src, day, sid, arrows=True, units=True)
         if todo and not written:
             raise ValueError(f"aucun snapshot lisible ({failures[0]})")
         prune_daily(daily, ctx.today)
-        written += self._backfill_arrows(ctx, front, src, history)
+        written += self._backfill(ctx, front, src, history)
         written.append(write_attack_index(front, ctx.today))
+        written += write_units_outputs(ctx.data_dir, ctx.today, src, self.unit_meta)
         stored = sorted(p.stem for p in daily.glob("*.geojson"))
         self.data_date = stored[-1] if stored else None
         return [p for p in written if p.exists()] + [write_index(front, ids)]
@@ -170,17 +172,45 @@ class DeepStateCollector:
         write_json_atomic(path, attack_file(raw, src, day, occupied))
         return path
 
-    def _backfill_arrows(self, ctx: Context, front: Path, src: dict[str, Any], history: list) -> list[Path]:
-        """Flèches des jours stockés avant leur extraction : snapshot re-téléchargé (du plus récent au plus ancien)."""
-        adir = front / "attack_directions"
-        ids = latest_of_day(history)
-        missing = sorted((p.stem for p in (front / "daily").glob("*.geojson")
-                          if not (adir / f"{p.stem}.json").exists() and p.stem in ids), reverse=True)
+    def _write_units(self, data_dir: Path, raw: dict[str, Any], src: dict[str, Any], day: date, sid: int) -> Path:
+        path = data_dir / "forces" / "ru_units" / f"{day.isoformat()}.json"
+        out, meta = units_file(raw, src, day, sid)
+        write_json_atomic(path, out)
+        self.unit_meta = merge_catalog(self.unit_meta, meta)
+        return path
+
+    def _write_extras(self, data_dir: Path, raw: dict[str, Any], src: dict[str, Any], day: date, sid: int,
+                      arrows: bool, units: bool) -> list[Path]:
+        """Flèches et unités d'un snapshot : des à-côtés, une erreur n'empêche pas la collecte du front."""
         out = []
-        for d in missing[:self.max_arrow_backfill]:
+        if arrows:
+            try:
+                out.append(self._write_arrows(data_dir / "front", raw, src, day))
+            except Exception as exc:
+                log.warning("flèches du %s ignorées : %s", day, exc)
+        if units:
+            try:
+                out.append(self._write_units(data_dir, raw, src, day, sid))
+            except Exception as exc:
+                log.warning("unités du %s ignorées : %s", day, exc)
+        return out
+
+    def _backfill(self, ctx: Context, front: Path, src: dict[str, Any], history: list) -> list[Path]:
+        """Flèches et unités des jours stockés avant leur extraction : snapshot re-téléchargé une seule fois
+        (du plus récent au plus ancien), au plus `max_arrow_backfill` jours pour les flèches et `max_unit_backfill`
+        pour les unités par exécution."""
+        adir, udir = front / "attack_directions", ctx.data_dir / "forces" / "ru_units"
+        ids = latest_of_day(history)
+        stored = sorted((p.stem for p in (front / "daily").glob("*.geojson") if p.stem in ids), reverse=True)
+        arrows = set([d for d in stored if not (adir / f"{d}.json").exists()][:self.max_arrow_backfill])
+        units = set([d for d in stored if not (udir / f"{d}.json").exists()][:self.max_unit_backfill])
+        out = []
+        for d in sorted(arrows | units, reverse=True):
             try:
                 raw = json.loads(ctx.fetch(src["urls"]["snapshot"].format(id=ids[d])))
-                out.append(self._write_arrows(front, raw, src, date.fromisoformat(d)))
-            except Exception as exc:  # une flèche manquante n'empêche pas la collecte du front
-                log.warning("flèches du %s ignorées : %s", d, exc)
+            except Exception as exc:  # un snapshot manquant n'empêche pas la collecte du front
+                log.warning("snapshot du %s non relu : %s", d, exc)
+                continue
+            out += self._write_extras(ctx.data_dir, raw, src, date.fromisoformat(d), ids[d],
+                                      arrows=d in arrows, units=d in units)
         return out

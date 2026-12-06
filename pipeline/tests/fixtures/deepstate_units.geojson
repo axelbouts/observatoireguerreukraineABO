@@ -1,0 +1,453 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     36.8259056,
+     48.0657091
+    ]
+   },
+   "properties": {
+    "name": "Напрямок удару /// Direction of attack /// geoJSON.status.attack_direction\n",
+    "description": "{icon=arrow_15}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     31.288405,
+     52.3396626
+    ]
+   },
+   "properties": {
+    "name": "Місця зосереджень незаконних збройних формувань самопроголошеної республіки Білорусія///Places of concentration of illegal armed formations of the self-proclaimed republic of Belarus\n/// geoJSON.units.belarus.general",
+    "description": "{icon=eblorussia}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     29.158879,
+     51.784771
+    ]
+   },
+   "properties": {
+    "name": "Місця зосереджень незаконних збройних формувань самопроголошеної республіки Білорусія///Places of concentration of illegal armed formations of the self-proclaimed republic of Belarus\n/// geoJSON.units.belarus.general\n",
+    "description": "{icon=eblorussia}<br>https://palesse.press/news.php?slug=1107-1"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     24.3750203,
+     52.2316238
+    ]
+   },
+   "properties": {
+    "name": "Місця зосереджень незаконних збройних формувань самопроголошеної республіки Білорусія///Places of concentration of illegal armed formations of the self-proclaimed republic of Belarus\n/// geoJSON.units.belarus.general\n",
+    "description": "{icon=iblorussia}<br>https://t.me/DeepStateUA/13471"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     38.900287,
+     49.293502
+    ]
+   },
+   "properties": {
+    "name": "41-ша загальновійськова армія /// 41st Combined Arms Army /// geoJSON.units.army.41-combined-arms",
+    "description": "{icon=headquarter}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     37.9156468,
+     49.6075721
+    ]
+   },
+   "properties": {
+    "name": "1431-й мотострілецький полк територіальних військ /// 1431st motorized rifle regiment of territorial troops /// geoJSON.units.regiment.1431-motorised-rifle\n",
+    "description": "{icon=enemy}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     37.1589431,
+     48.2085494
+    ]
+   },
+   "properties": {
+    "name": "385-та артилерійська бригада /// 385th Artillery Brigade /// geoJSON.units.brigade.385-artillery",
+    "description": "{icon=enemy}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     36.9311201,
+     50.3941288
+    ]
+   },
+   "properties": {
+    "name": "153-й танковий полк зі складу 47-ї ТД, 1-ї ТА /// 153rd Tank Regiment from the 47th TD, 1st TA /// geoJSON.units.regiment.153-tank\n",
+    "description": "{icon=enemy}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     38.0240307,
+     48.5936996
+    ]
+   },
+   "properties": {
+    "name": "БАРС-13 /// 13nd squad BARS /// geoJSON.units.bars-13 /// geoJSON.units.bars.13",
+    "description": "{icon=enemy}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     38.989364,
+     48.686828
+    ]
+   },
+   "properties": {
+    "name": "2-й парашутно-десантний батальйон зі складу 51-го ПШД /// 2nd paratrooper battalion according to the 51st Parachute Regiment /// geoJSON.units.battalion.2-paratrooper",
+    "description": "{icon=enemy}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     37.939907,
+     48.6790228
+    ]
+   },
+   "properties": {
+    "name": "шойгісти \"шторм-z\" /// shoigists \"storm-z\" /// geoJSON.units.storm-z\n",
+    "description": "{icon=enemy}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     38.2489072,
+     48.6996471
+    ]
+   },
+   "properties": {
+    "name": "3-й мотострілецький батальйон зі складу 123-ї омсбр /// The 3rd motorized rifle battalion from the 123rd SMRB /// geoJSON.units.battalion.3-motorized-rifle-123",
+    "description": "{icon=enemy}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     39.315172,
+     48.568716
+    ]
+   },
+   "properties": {
+    "name": "2-й армійський корпус /// 2nd Army Corps  /// geoJSON.units.army.2-corps",
+    "description": "{icon=headquarter}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     37.9922329,
+     48.705179
+    ]
+   },
+   "properties": {
+    "name": "шойгісти \"шторм-z\" /// shoigists \"storm-z\" /// geoJSON.units.storm-z\n",
+    "description": "{icon=enemy}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     38.0261266,
+     48.4924614
+    ]
+   },
+   "properties": {
+    "name": "шойгісти \"шторм-v\" /// shoigists \"storm-v\" /// geoJSON.units.storm-v\n",
+    "description": "{icon=enemy}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     33.7560794,
+     46.7076581
+    ]
+   },
+   "properties": {
+    "name": "299-й парашутно-десантний полк (в/ч 62295) зі складу 98-ї ПДД /// 299th Airborne Regiment from the 98th Airborne Division /// geoJSON.units.regiment.299-airborne-98\n",
+    "description": "{icon=enemy}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     37.9733935,
+     48.3609923
+    ]
+   },
+   "properties": {
+    "name": "150-та мотострілецька дивізія (в/ч 22265) /// 150th Motorized Rifle Division /// geoJSON.units.division.150-motorized-rifle",
+    "description": "{icon=enemy}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     37.7984469,
+     48.0464243
+    ]
+   },
+   "properties": {
+    "name": "шойгісти \"шторм-z\" /// shoigists \"storm-z\" /// geoJSON.units.storm-z\n",
+    "description": "{icon=enemy}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     37.7516558,
+     48.3823242
+    ]
+   },
+   "properties": {
+    "name": "103-й мотострілковий полк зі складу 150 мсд///103rd Motorized Rifle Regiment (from the composition of 150 MRD) /// geoJSON.units.regiment.103-motorized-rifle",
+    "description": "{icon=enemy}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     37.0983743,
+     47.8266715
+    ]
+   },
+   "properties": {
+    "name": "43-а окрема рота спеціального призначення 29 ОА /// 43rd separate special purpose company of the 29th army /// geoJSON.units.pidors-43",
+    "description": "{icon=enemy}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     36.4979961,
+     47.7556212
+    ]
+   },
+   "properties": {
+    "name": "14-та окрема бригада спеціального призначення (ГРУ, в/ч 74854) /// 14th separate special purpose brigade /// geoJSON.units.brigade.14-special-purpose",
+    "description": "{icon=enemy}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     36.803685,
+     46.761319
+    ]
+   },
+   "properties": {
+    "name": "102-га окрема бригада оперативного призначення (в/ч 6752) /// 102nd separate brigade of operational assignment /// geoJSON.units.brigade.102-operational-assignment",
+    "description": "{icon=enemy}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.7066963,
+     46.4397118
+    ]
+   },
+   "properties": {
+    "name": "БАРС \"Херсон\" /// BARS \"Kherson\" /// geoJSON.units.bars.kherson",
+    "description": "{icon=enemy}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     35.6905887,
+     47.4214707
+    ]
+   },
+   "properties": {
+    "name": "Підрозділ росгвардії «Ахмат-Схід» /// Rosguard unit \"Akhmat-East\" /// geoJSON.units.akhmat.east\n",
+    "description": "{icon=enemy}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     37.0319993,
+     47.7449635
+    ]
+   },
+   "properties": {
+    "name": "шойгісти \"шторм-z\" /// shoigists \"storm-z\"  /// geoJSON.units.storm-z\n",
+    "description": "{icon=enemy}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     33.2306913,
+     46.7220121
+    ]
+   },
+   "properties": {
+    "name": "шойгісти \"шторм-z\" /// shoigists \"storm-z\" /// geoJSON.units.storm-z\n",
+    "description": "{icon=enemy}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     34.1400697,
+     46.8104299
+    ]
+   },
+   "properties": {
+    "name": "328-й десантно-штурмовий полк /// 328th Airborne Assault Regiment",
+    "description": "{icon=enemy}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     37.4589192,
+     48.3555463
+    ]
+   },
+   "properties": {
+    "name": "61-а окрема бригада морської піхоти /// 61st Naval Infantry Brigade /// geoJSON.units.brigade.61-marine\n",
+    "description": "{icon=enemy}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     33.598022,
+     45.093629
+    ]
+   },
+   "properties": {
+    "name": "Аеродром Сакі (Поз. ЛЕСНОЙ). 43-й винищувальний авіаційний полк ПКС росії /// Saki airfield (Sign. LESNOY). 43rd Fighter Aviation Regiment of the air forces of Russia /// geoJSON.airfield.saki",
+    "description": "{icon=airport}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     35.3654975,
+     46.846524
+    ]
+   },
+   "properties": {
+    "name": "58-а загальновійськова армія /// 58th combined-arms army (RF)\n",
+    "description": "{icon=headquarter}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     33.3804417,
+     46.7484658
+    ]
+   },
+   "properties": {
+    "name": "49-а загальновійськова армія /// 49th combined-arms army (RF)\n",
+    "description": "{icon=headquarter}"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     37.8055452,
+     48.0129488
+    ]
+   },
+   "properties": {
+    "name": "1-й армійський корпус (Донецьк) /// 1st Army Corps (Donetsk)\n",
+    "description": "{icon=headquarter}"
+   }
+  }
+ ]
+}

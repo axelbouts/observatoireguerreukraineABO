@@ -95,3 +95,57 @@ def test_osint_mentions_of_same_unit_merged_into_period(tmp_path):
     [u] = out["battles"]["kostiantynivka"]
     assert (u["start"], u["end"]) == ("2026-11-20", "2026-12-03")
     assert u["source"]["url"] == "https://t.me/x/1"
+
+
+def ru_day(tmp_path, d, positions):
+    udir = tmp_path / "forces" / "ru_units"
+    udir.mkdir(parents=True, exist_ok=True)
+    (udir / f"{d}.json").write_text(json.dumps({
+        "date": d, "snapshot_id": 9, "snapshot_url": "https://deepstatemap.live/api/history/9/geojson",
+        "source": {"name": "DeepStateMap", "url": "https://deepstatemap.live"}, "declared_by": "independent",
+        "note": "Position indicative", "positions": positions}))
+
+
+def cat(label, echelon, kind, number, **kw):
+    return {"label": label, "echelon": echelon, "kind": kind, "number": number, "parent": None, "name_en": label,
+            "name_uk": "x", "token": None, "named_on": "2026-12-05"} | kw
+
+
+RU_CATALOG = {
+    "regiment-103-motorized": cat("103e régiment de fusiliers motorisés", "régiment", "motorisé", 103,
+                                  parent="150 MRD"),
+    "brigade-385-artillery": cat("385e brigade d'artillerie", "brigade", "artillerie", 385),
+    "regiment-1431-motorized": cat("1431e régiment de fusiliers motorisés", "régiment", "motorisé", 1431),
+    "brigade-38-belarus": cat("38e brigade biélorusse", "brigade", "forces biélorusses", 38, belarus=True),
+}
+
+
+def test_deepstate_units_added_with_period_and_manual_priority(tmp_path):
+    near, far = [37.75, 48.45], [36.0, 47.5]  # ~10 km du centre (zone élargie : 32 km) / hors zone
+    for d in ["2026-10-04", "2026-10-11", "2026-10-18", "2026-11-29", "2026-12-04", "2026-12-05"]:
+        pos = [["regiment-103-motorized", *near], ["brigade-38-belarus", *near], ["regiment-1431-motorized", *near]]
+        # 385e : dans la zone, part plus de 21 jours, revient → deux présences ; là au dernier jour → fin ouverte
+        pos.append(["brigade-385-artillery", *(near if d in ("2026-10-04", "2026-10-11", "2026-12-05") else far)])
+        ru_day(tmp_path, d, pos)
+    (tmp_path / "forces/ru_units/index.json").write_text(json.dumps({"units": RU_CATALOG}))
+    manual = [entry(side="RU", unit="103e régiment motorisé de la Garde", kind="motorisé", echelon="régiment",
+                    declared_by="UA")]
+    out = setup(tmp_path, manual)["battles"]["kostiantynivka"]
+    assert [u["origin"] for u in out if "103" in u["unit"]] == ["saisie"]  # la saisie l'emporte
+    auto = [u for u in out if u["origin"] == "deepstate"]
+    assert {u["ru_id"] for u in auto} == {"brigade-385-artillery", "regiment-1431-motorized"}  # pas la Biélorussie
+    art = sorted((u for u in auto if u["ru_id"] == "brigade-385-artillery"), key=lambda u: u["start"])
+    assert [(u["start"], u["end"]) for u in art] == [("2026-10-04", "2026-10-11"), ("2026-12-05", None)]
+    a = art[0]
+    assert (a["confidence"], a["declared_by"], a["side"]) == ("probable", "independent", "RU")
+    assert a["source"]["url"].startswith("https://deepstatemap.live/") and "DeepStateMap" in a["source"]["name"]
+    assert "indicative" in a["anchor_label"]
+    assert all(u["side"] == "RU" for u in auto)  # jamais d'unité ukrainienne déduite
+    assert validate_files(tmp_path, ["battles/forces.json"]) == []
+
+
+def test_four_digit_unit_numbers_do_not_collide():
+    from pipeline.collectors.battle_forces import unit_key
+    a = {"side": "RU", "unit": "1431e régiment de fusiliers motorisés", "echelon": "régiment"}
+    b = {"side": "RU", "unit": "143e régiment de fusiliers motorisés", "echelon": "régiment"}
+    assert unit_key(a) != unit_key(b)
