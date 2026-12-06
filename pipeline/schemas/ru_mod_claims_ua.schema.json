@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Formations ukrainiennes revendiquées frappées par le MoD russe (décomptes par groupement, sans localité)",
+  "type": "object",
+  "required": ["source", "declared_by", "updated", "groups", "state", "days"],
+  "properties": {
+    "source": {"type": "object", "required": ["name", "url"],
+               "properties": {"name": {"type": "string"}, "url": {"type": "string", "pattern": "^https://"}}},
+    "declared_by": {"const": "RU"},
+    "updated": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+    "error": {"type": ["string", "null"]},
+    "note": {"type": "string"},
+    "last_summary": {"type": ["string", "null"]},
+    "groups": {"type": "object", "additionalProperties": {
+      "type": "object", "required": ["label", "sectors", "battles"], "additionalProperties": false,
+      "properties": {"label": {"type": "string"}, "sectors": {"type": "array", "items": {"type": "string"}},
+                     "battles": {"type": "array", "items": {"type": "string"}}}}},
+    "state": {"type": "object", "required": ["newest", "oldest", "done", "gaps"]},
+    "days": {"type": "array", "items": {
+      "type": "object", "required": ["date", "by_group", "posts"], "additionalProperties": false,
+      "properties": {
+        "date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "by_group": {"type": "object", "additionalProperties": {
+          "type": "object", "required": ["formations", "numbered"], "additionalProperties": false,
+          "properties": {"formations": {"type": "integer", "minimum": 0},
+                         "numbered": {"type": "integer", "minimum": 0}}}},
+        "posts": {"type": "array", "items": {"type": "object", "required": ["post_id", "url"],
+          "additionalProperties": false,
+          "properties": {"post_id": {"type": "integer"}, "url": {"type": "string", "pattern": "^https://t\\.me/"}}}}}}}
+  }
+}

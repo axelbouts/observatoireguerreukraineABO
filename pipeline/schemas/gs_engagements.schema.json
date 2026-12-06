@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Combats par direction, selon l'état-major ukrainien (bilans quotidiens Telegram)",
+  "type": "object",
+  "required": ["source", "declared_by", "updated", "state", "directions", "days"],
+  "properties": {
+    "source": {"type": "object", "required": ["name", "url"],
+               "properties": {"name": {"type": "string"}, "url": {"type": "string", "pattern": "^https://"}}},
+    "declared_by": {"const": "UA"},
+    "updated": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+    "error": {"type": ["string", "null"]},
+    "state": {"type": "object", "required": ["newest", "oldest", "done", "gaps"]},
+    "directions": {"type": "object", "additionalProperties": {
+      "type": "object", "required": ["label", "sector", "battle"], "additionalProperties": false,
+      "properties": {"label": {"type": "string"}, "sector": {"type": ["string", "null"]},
+                     "battle": {"type": ["string", "null"]}}}},
+    "days": {"type": "array", "items": {
+      "type": "object", "required": ["date", "total", "by_direction", "partial", "url", "post_id"],
+      "additionalProperties": false,
+      "properties": {
+        "date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "total": {"type": ["integer", "null"], "minimum": 0},
+        "by_direction": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+        "partial": {"type": "boolean"},
+        "url": {"type": "string", "pattern": "^https://t\\.me/"},
+        "post_id": {"type": "integer"}}}}
+  }
+}

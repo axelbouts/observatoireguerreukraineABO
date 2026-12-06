@@ -12,6 +12,7 @@ import { createBattleLens } from "./lenses/battle";
 import { createFortificationsLens } from "./lenses/fortifications";
 import { createFrontLens } from "./lenses/front";
 import { createLogisticsLens } from "./lenses/logistics";
+import { createUkraineLens } from "./lenses/ukraine";
 import type { Lens, LensContext, LensUi } from "./lenses/types";
 import { createScene, hasWebGL2, sceneMode } from "./scene";
 import { createStore, parseHash, toHash, type LensId, type TwinState } from "./state";
@@ -197,7 +198,7 @@ export async function startTwin(root: HTMLElement, meta: Meta, opts: { isCurrent
   // pas d'attente du fond de carte : tiroir et frise n'en dépendent pas
   const ctx: LensContext = { scene, store, frames, ui, meta };
   const lenses: Lens[] = [createFrontLens(), createBattleLens(), createRuUnitsLens(), createAttacksLens(), createLogisticsLens(),
-    createFortificationsLens(), ...(opts.extraLenses ?? []).map((f) => f())];
+    createFortificationsLens(), createUkraineLens(), ...(opts.extraLenses ?? []).map((f) => f())];
   const teardown = () => {
     window.clearTimeout(basemapTimer);
     window.removeEventListener("keydown", onKey, true);

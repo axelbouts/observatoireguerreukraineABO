@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Brigades ukrainiennes signalées par direction (sources ukrainiennes publiques, délai >= 7 jours, sans position)",
+  "type": "object",
+  "required": ["updated", "declared_by", "delay_days", "cutoff", "directions_info", "directions", "mentions"],
+  "properties": {
+    "updated": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+    "declared_by": {"const": "UA"},
+    "delay_days": {"type": "integer", "minimum": 7},
+    "cutoff": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+    "note": {"type": "string"},
+    "directions_info": {"type": "object", "additionalProperties": {
+      "type": "object", "required": ["label", "sector", "battle"], "additionalProperties": false,
+      "properties": {"label": {"type": "string"}, "sector": {"type": ["string", "null"]},
+                     "battle": {"type": ["string", "null"]}}}},
+    "directions": {"type": "object", "additionalProperties": {"type": "array", "items": {
+      "type": "object", "required": ["unit", "label", "first_seen", "last_seen", "n_mentions", "sources"],
+      "additionalProperties": false,
+      "properties": {
+        "unit": {"type": "string"}, "label": {"type": "string"},
+        "first_seen": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "last_seen": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "n_mentions": {"type": "integer", "minimum": 1},
+        "sources": {"type": "array", "items": {"type": "object", "required": ["name", "url", "date"],
+          "additionalProperties": false,
+          "properties": {"name": {"type": "string"}, "url": {"type": "string", "pattern": "^https://"},
+                         "date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"}}}}}}}},
+    "mentions": {"type": "array", "items": {
+      "type": "object", "required": ["unit", "direction", "date", "url", "source"], "additionalProperties": false,
+      "properties": {"unit": {"type": "string"}, "direction": {"type": "string"},
+                     "date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+                     "url": {"type": "string", "pattern": "^https://"}, "source": {"type": "string"}}}}
+  }
+}
